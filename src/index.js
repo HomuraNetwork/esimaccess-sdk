@@ -7,6 +7,8 @@ const {
   parseWebhookEvent,
 } = require("./helpers/Webhook");
 const {
+  formatMoney,
+  formatBytes,
   normalizePackage,
   normalizePackageListResponse,
   normalizeRegion,
@@ -25,6 +27,8 @@ module.exports = {
   WEBHOOK_TYPES,
   isWebhookEventType,
   parseWebhookEvent,
+  formatMoney,
+  formatBytes,
   normalizePackage,
   normalizePackageListResponse,
   normalizeRegion,

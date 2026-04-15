@@ -204,6 +204,14 @@ declare namespace EsimAccessSDK {
     speed?: string | null;
     supportTopUpType?: number | null;
     locationNetworkList: LooseObject[];
+    priceAmount?: number | null;
+    retailPriceAmount?: number | null;
+    volumeBytes?: number | null;
+    volumeReadable?: string | null;
+    supportsTopUp?: boolean;
+    requiresTopUpPeriod?: boolean;
+    isUnlimited?: boolean;
+    locationCodes: string[];
   }
 
   export interface NormalizedRegion extends Region {
@@ -211,6 +219,9 @@ declare namespace EsimAccessSDK {
     name?: string | null;
     type?: number | null;
     subLocationList: LooseObject[];
+    isMultiCountry?: boolean;
+    isSingleCountry?: boolean;
+    isSpecialCode?: boolean;
   }
 
   export interface NormalizedProfile extends LooseObject {
@@ -220,6 +231,8 @@ declare namespace EsimAccessSDK {
     smdpStatus?: string | null;
     esimStatus?: string | null;
     packageCode?: string | null;
+    canBeCancelled?: boolean;
+    isActive?: boolean;
   }
 
   export interface NormalizedUsage extends UsageResult {
@@ -227,6 +240,11 @@ declare namespace EsimAccessSDK {
     totalData?: number | string | null;
     dataUsage?: number | string | null;
     lastUpdateTime?: string | null;
+    remainingData?: number | null;
+    totalDataReadable?: string | null;
+    dataUsageReadable?: string | null;
+    remainingDataReadable?: string | null;
+    usageRatio?: number | null;
   }
 
   export interface NormalizedListResponse<T> extends ApiResponse {
@@ -282,6 +300,8 @@ declare namespace EsimAccessSDK {
     payload: WebhookEventPayload,
   ): ParsedWebhookEvent;
 
+  export function formatMoney(value?: number | null): number | null;
+  export function formatBytes(bytes?: number | null): string | null;
   export function normalizePackage(item?: DataPackage): NormalizedPackage;
   export function normalizePackageListResponse(
     response?: ApiResponse,
@@ -300,7 +320,10 @@ declare namespace EsimAccessSDK {
   ): NormalizedListResponse<NormalizedUsage>;
   export function normalizeBalanceResponse(
     response?: ApiResponse,
-  ): ApiResponse & { balance: number | string | null };
+  ): ApiResponse & {
+    balance: number | string | null;
+    balanceAmount: number | null;
+  };
 
   export class EsimAccessError extends Error {
     code: string | number | null;

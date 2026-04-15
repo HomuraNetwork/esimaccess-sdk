@@ -219,13 +219,32 @@ test("semantic and normalized helpers provide ergonomic sdk access", async () =>
 
     if (String(url).endsWith("/package/list")) {
       return createSuccessResponse({
-        packageList: [{ packageCode: "PKG1", name: "United States 1GB" }],
+        packageList: [
+          {
+            packageCode: "PKG1",
+            name: "United States 1GB",
+            price: 57000,
+            retailPrice: 114000,
+            volume: 1073741824,
+            location: "US,CA",
+            dataType: 1,
+            supportTopUpType: 3,
+          },
+        ],
       });
     }
 
     if (String(url).endsWith("/esim/query")) {
       return createSuccessResponse({
-        esimList: [{ orderNo: "ORDER1", iccid: "ICCID1", esimTranNo: "TRAN1" }],
+        esimList: [
+          {
+            orderNo: "ORDER1",
+            iccid: "ICCID1",
+            esimTranNo: "TRAN1",
+            esimStatus: "GOT_RESOURCE",
+            smdpStatus: "RELEASED",
+          },
+        ],
       });
     }
 
@@ -268,14 +287,24 @@ test("semantic and normalized helpers provide ergonomic sdk access", async () =>
     assert.equal(topupsBySlug.obj.packageList[0].packageCode, "PKG1");
     assert.equal(packageList.count, 1);
     assert.equal(packageList.data[0].packageCode, "PKG1");
+    assert.equal(packageList.data[0].priceAmount, 5.7);
+    assert.equal(packageList.data[0].retailPriceAmount, 11.4);
+    assert.equal(packageList.data[0].volumeReadable, "1.00 GB");
+    assert.equal(packageList.data[0].supportsTopUp, true);
+    assert.equal(packageList.data[0].requiresTopUpPeriod, true);
+    assert.deepEqual(packageList.data[0].locationCodes, ["US", "CA"]);
     assert.equal(order.obj.esimList[0].orderNo, "ORDER1");
     assert.equal(profiles.count, 1);
     assert.equal(profiles.data[0].esimTranNo, "TRAN1");
+    assert.equal(profiles.data[0].canBeCancelled, true);
     assert.equal(balanceValue, 100000);
     assert.equal(usage.count, 1);
     assert.equal(usage.data[0].dataUsage, 10);
+    assert.equal(usage.data[0].remainingData, 90);
+    assert.equal(usage.data[0].usageRatio, 0.1);
     assert.equal(regions.count, 1);
     assert.equal(regions.data[0].code, "US");
+    assert.equal(regions.data[0].isSingleCountry, true);
 
     assert.equal(
       calls[1].body,

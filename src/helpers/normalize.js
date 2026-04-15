@@ -2,6 +2,38 @@ function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
+function formatMoney(value) {
+  if (typeof value !== "number") {
+    return null;
+  }
+
+  return value / 10000;
+}
+
+function formatBytes(bytes) {
+  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) {
+    return null;
+  }
+
+  if (bytes === 0) {
+    return "0 B";
+  }
+
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const index = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    units.length - 1,
+  );
+  const value = bytes / 1024 ** index;
+  const decimals = value >= 100 || index === 0 ? 0 : value >= 10 ? 1 : 2;
+
+  return `${value.toFixed(decimals)} ${units[index]}`;
+}
+
+function isRegionalCode(code) {
+  return typeof code === "string" && code.startsWith("!");
+}
+
 function normalizePackage(item = {}) {
   return {
     ...item,
@@ -20,6 +52,21 @@ function normalizePackage(item = {}) {
     speed: item.speed ?? null,
     supportTopUpType: item.supportTopUpType ?? null,
     locationNetworkList: asArray(item.locationNetworkList),
+    priceAmount: formatMoney(item.price),
+    retailPriceAmount: formatMoney(item.retailPrice),
+    volumeBytes: item.volume ?? null,
+    volumeReadable: formatBytes(item.volume),
+    supportsTopUp:
+      item.supportTopUpType === 2 || item.supportTopUpType === 3,
+    requiresTopUpPeriod: item.supportTopUpType === 3,
+    isUnlimited: item.dataType === 4,
+    locationCodes:
+      typeof item.location === "string"
+        ? item.location
+            .split(",")
+            .map((code) => code.trim())
+            .filter(Boolean)
+        : [],
   };
 }
 
@@ -34,12 +81,17 @@ function normalizePackageListResponse(response = {}) {
 }
 
 function normalizeRegion(item = {}) {
+  const code = item.code ?? null;
+
   return {
     ...item,
-    code: item.code ?? null,
+    code,
     name: item.name ?? null,
     type: item.type ?? null,
     subLocationList: asArray(item.subLocationList),
+    isMultiCountry: item.type === 2,
+    isSingleCountry: item.type === 1,
+    isSpecialCode: isRegionalCode(code),
   };
 }
 
@@ -62,6 +114,9 @@ function normalizeProfile(item = {}) {
     smdpStatus: item.smdpStatus ?? null,
     esimStatus: item.esimStatus ?? null,
     packageCode: item.packageCode ?? null,
+    canBeCancelled:
+      item.esimStatus === "GOT_RESOURCE" && item.smdpStatus === "RELEASED",
+    isActive: item.esimStatus === "IN_USE" || item.smdpStatus === "ENABLED",
   };
 }
 
@@ -76,12 +131,29 @@ function normalizeProfileListResponse(response = {}) {
 }
 
 function normalizeUsage(item = {}) {
+  const totalData = item.totalData ?? null;
+  const dataUsage = item.dataUsage ?? null;
+  const remainData =
+    typeof totalData === "number" && typeof dataUsage === "number"
+      ? Math.max(totalData - dataUsage, 0)
+      : null;
+
   return {
     ...item,
     esimTranNo: item.esimTranNo ?? null,
-    totalData: item.totalData ?? null,
-    dataUsage: item.dataUsage ?? null,
+    totalData,
+    dataUsage,
     lastUpdateTime: item.lastUpdateTime ?? null,
+    remainingData: remainData,
+    totalDataReadable: formatBytes(totalData),
+    dataUsageReadable: formatBytes(dataUsage),
+    remainingDataReadable: formatBytes(remainData),
+    usageRatio:
+      typeof totalData === "number" &&
+      totalData > 0 &&
+      typeof dataUsage === "number"
+        ? dataUsage / totalData
+        : null,
   };
 }
 
@@ -96,13 +168,18 @@ function normalizeUsageResponse(response = {}) {
 }
 
 function normalizeBalanceResponse(response = {}) {
+  const balance = response?.obj?.balance ?? null;
+
   return {
     ...response,
-    balance: response?.obj?.balance ?? null,
+    balance,
+    balanceAmount: formatMoney(balance),
   };
 }
 
 module.exports = {
+  formatMoney,
+  formatBytes,
   normalizePackage,
   normalizePackageListResponse,
   normalizeRegion,
