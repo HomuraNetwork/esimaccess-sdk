@@ -6,6 +6,17 @@ const {
   isWebhookEventType,
   parseWebhookEvent,
 } = require("./helpers/Webhook");
+const {
+  normalizePackage,
+  normalizePackageListResponse,
+  normalizeRegion,
+  normalizeRegionListResponse,
+  normalizeProfile,
+  normalizeProfileListResponse,
+  normalizeUsage,
+  normalizeUsageResponse,
+  normalizeBalanceResponse,
+} = require("./helpers/normalize");
 
 module.exports = {
   EsimAccess,
@@ -14,4 +25,13 @@ module.exports = {
   WEBHOOK_TYPES,
   isWebhookEventType,
   parseWebhookEvent,
+  normalizePackage,
+  normalizePackageListResponse,
+  normalizeRegion,
+  normalizeRegionListResponse,
+  normalizeProfile,
+  normalizeProfileListResponse,
+  normalizeUsage,
+  normalizeUsageResponse,
+  normalizeBalanceResponse,
 };

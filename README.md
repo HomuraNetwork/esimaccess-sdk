@@ -16,6 +16,7 @@ Compared with hand-written signed `fetch` or `curl` calls, the SDK gives you:
 - convenience overloads for common operations
 - consistent `EsimAccessError` errors
 - lightweight webhook parsing helpers
+- normalized list helpers and semantic convenience methods
 
 ## Requirements
 
@@ -172,6 +173,12 @@ Convenience form:
 const response = await client.queryProfiles("B25080914060004", "", 1, 50);
 ```
 
+Semantic shortcut:
+
+```javascript
+const response = await client.getOrder("B25080914060004");
+```
+
 Raw payload form:
 
 ```javascript
@@ -201,6 +208,13 @@ You can also pass raw payload objects.
 ```javascript
 const balance = await client.queryBalance();
 const regions = await client.getSupportedRegions();
+```
+
+Normalized shortcuts:
+
+```javascript
+const balanceValue = await client.getBalanceValue();
+const normalizedRegions = await client.listSupportedRegions();
 ```
 
 ### Top up
@@ -272,6 +286,32 @@ Raw payload form:
 await client.queryUsage({
   esimTranNoList: ["25030303480009"],
 });
+```
+
+## Semantic Shortcuts
+
+These helpers keep the official API available, but expose more intent-driven names:
+
+```javascript
+await client.getCountryPackages("US");
+await client.getTopupPackagesByIccid("89852000263213655345");
+await client.getTopupPackagesByPackageCode("TOPUP_JC172");
+await client.getTopupPackagesBySlug("US_1_7");
+await client.getOrder("B25080914060004");
+```
+
+## Normalized Helpers
+
+If you want a more SDK-like shape instead of digging through `response.obj`, use the normalized helpers:
+
+```javascript
+const packages = await client.listPackages("US");
+console.log(packages.data);
+console.log(packages.count);
+
+const profiles = await client.listProfiles("B25080914060004");
+const usage = await client.listUsage(["25030303480009"]);
+const regions = await client.listSupportedRegions();
 ```
 
 ## Webhook Helpers

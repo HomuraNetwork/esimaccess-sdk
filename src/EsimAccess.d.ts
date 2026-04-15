@@ -199,6 +199,41 @@ declare namespace EsimAccessSDK {
     total?: number;
   }
 
+  export interface NormalizedPackage extends DataPackage {
+    slug?: string | null;
+    speed?: string | null;
+    supportTopUpType?: number | null;
+    locationNetworkList: LooseObject[];
+  }
+
+  export interface NormalizedRegion extends Region {
+    code?: string | null;
+    name?: string | null;
+    type?: number | null;
+    subLocationList: LooseObject[];
+  }
+
+  export interface NormalizedProfile extends LooseObject {
+    iccid?: string | null;
+    esimTranNo?: string | null;
+    orderNo?: string | null;
+    smdpStatus?: string | null;
+    esimStatus?: string | null;
+    packageCode?: string | null;
+  }
+
+  export interface NormalizedUsage extends UsageResult {
+    esimTranNo?: string | null;
+    totalData?: number | string | null;
+    dataUsage?: number | string | null;
+    lastUpdateTime?: string | null;
+  }
+
+  export interface NormalizedListResponse<T> extends ApiResponse {
+    data: T[];
+    count: number;
+  }
+
   export interface WebhookEventContent extends LooseObject {
     orderNo?: string;
     iccid?: string;
@@ -247,6 +282,26 @@ declare namespace EsimAccessSDK {
     payload: WebhookEventPayload,
   ): ParsedWebhookEvent;
 
+  export function normalizePackage(item?: DataPackage): NormalizedPackage;
+  export function normalizePackageListResponse(
+    response?: ApiResponse,
+  ): NormalizedListResponse<NormalizedPackage>;
+  export function normalizeRegion(item?: Region): NormalizedRegion;
+  export function normalizeRegionListResponse(
+    response?: ApiResponse,
+  ): NormalizedListResponse<NormalizedRegion>;
+  export function normalizeProfile(item?: LooseObject): NormalizedProfile;
+  export function normalizeProfileListResponse(
+    response?: ApiResponse,
+  ): NormalizedListResponse<NormalizedProfile>;
+  export function normalizeUsage(item?: UsageResult): NormalizedUsage;
+  export function normalizeUsageResponse(
+    response?: ApiResponse,
+  ): NormalizedListResponse<NormalizedUsage>;
+  export function normalizeBalanceResponse(
+    response?: ApiResponse,
+  ): ApiResponse & { balance: number | string | null };
+
   export class EsimAccessError extends Error {
     code: string | number | null;
     status: number | null;
@@ -277,6 +332,21 @@ declare namespace EsimAccessSDK {
       iccid?: string,
       dataType?: number,
     ): Promise<ApiResult<DataPackageListResult>>;
+    getCountryPackages(
+      countryCode: string,
+    ): Promise<ApiResult<DataPackageListResult>>;
+    getTopupPackagesByIccid(
+      iccid: string,
+    ): Promise<ApiResult<DataPackageListResult>>;
+    getTopupPackagesByPackageCode(
+      packageCode: string,
+    ): Promise<ApiResult<DataPackageListResult>>;
+    getTopupPackagesBySlug(
+      slug: string,
+    ): Promise<ApiResult<DataPackageListResult>>;
+    listPackages(
+      ...args: unknown[]
+    ): Promise<NormalizedListResponse<NormalizedPackage>>;
 
     orderProfiles(
       payload: OrderProfilesRequest,
@@ -295,6 +365,15 @@ declare namespace EsimAccessSDK {
       pageNum?: number,
       pageSize?: number,
     ): Promise<ApiResult<ProfileOperationResult>>;
+    getOrder(
+      orderNo: string,
+      iccid?: string,
+      pageNum?: number,
+      pageSize?: number,
+    ): Promise<ApiResult<ProfileOperationResult>>;
+    listProfiles(
+      ...args: unknown[]
+    ): Promise<NormalizedListResponse<NormalizedProfile>>;
 
     cancelProfile(
       payload: CancelProfileRequest,
@@ -329,6 +408,7 @@ declare namespace EsimAccessSDK {
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     queryBalance(): Promise<ApiResult<BalanceResult>>;
+    getBalanceValue(): Promise<number | string | null>;
 
     topUp(payload: TopUpRequest): Promise<ApiResult<ProfileOperationResult>>;
     topUp(
@@ -352,8 +432,10 @@ declare namespace EsimAccessSDK {
 
     queryUsage(payload: QueryUsageRequest): Promise<ApiResult<UsageResult>>;
     queryUsage(esimTranNoList: string[]): Promise<ApiResult<UsageResult>>;
+    listUsage(...args: unknown[]): Promise<NormalizedListResponse<NormalizedUsage>>;
 
     getSupportedRegions(): Promise<ApiResult<RegionListResult>>;
+    listSupportedRegions(): Promise<NormalizedListResponse<NormalizedRegion>>;
   }
 
   export class EsimAccessStatic {
@@ -373,6 +455,21 @@ declare namespace EsimAccessSDK {
       iccid?: string,
       dataType?: number,
     ): Promise<ApiResult<DataPackageListResult>>;
+    static getCountryPackages(
+      countryCode: string,
+    ): Promise<ApiResult<DataPackageListResult>>;
+    static getTopupPackagesByIccid(
+      iccid: string,
+    ): Promise<ApiResult<DataPackageListResult>>;
+    static getTopupPackagesByPackageCode(
+      packageCode: string,
+    ): Promise<ApiResult<DataPackageListResult>>;
+    static getTopupPackagesBySlug(
+      slug: string,
+    ): Promise<ApiResult<DataPackageListResult>>;
+    static listPackages(
+      ...args: unknown[]
+    ): Promise<NormalizedListResponse<NormalizedPackage>>;
 
     static orderProfiles(
       payload: OrderProfilesRequest,
@@ -391,6 +488,15 @@ declare namespace EsimAccessSDK {
       pageNum?: number,
       pageSize?: number,
     ): Promise<ApiResult<ProfileOperationResult>>;
+    static getOrder(
+      orderNo: string,
+      iccid?: string,
+      pageNum?: number,
+      pageSize?: number,
+    ): Promise<ApiResult<ProfileOperationResult>>;
+    static listProfiles(
+      ...args: unknown[]
+    ): Promise<NormalizedListResponse<NormalizedProfile>>;
 
     static cancelProfile(
       payload: CancelProfileRequest,
@@ -425,6 +531,7 @@ declare namespace EsimAccessSDK {
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     static queryBalance(): Promise<ApiResult<BalanceResult>>;
+    static getBalanceValue(): Promise<number | string | null>;
 
     static topUp(payload: TopUpRequest): Promise<ApiResult<ProfileOperationResult>>;
     static topUp(
@@ -448,8 +555,10 @@ declare namespace EsimAccessSDK {
 
     static queryUsage(payload: QueryUsageRequest): Promise<ApiResult<UsageResult>>;
     static queryUsage(esimTranNoList: string[]): Promise<ApiResult<UsageResult>>;
+    static listUsage(...args: unknown[]): Promise<NormalizedListResponse<NormalizedUsage>>;
 
     static getSupportedRegions(): Promise<ApiResult<RegionListResult>>;
+    static listSupportedRegions(): Promise<NormalizedListResponse<NormalizedRegion>>;
   }
 }
 

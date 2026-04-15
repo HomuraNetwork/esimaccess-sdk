@@ -35,6 +35,31 @@ class EsimAccessStatic {
     );
   }
 
+  static async getCountryPackages(countryCode) {
+    this.ensureInitialized();
+    return this.client.getCountryPackages(countryCode);
+  }
+
+  static async getTopupPackagesByIccid(iccid) {
+    this.ensureInitialized();
+    return this.client.getTopupPackagesByIccid(iccid);
+  }
+
+  static async getTopupPackagesByPackageCode(packageCode) {
+    this.ensureInitialized();
+    return this.client.getTopupPackagesByPackageCode(packageCode);
+  }
+
+  static async getTopupPackagesBySlug(slug) {
+    this.ensureInitialized();
+    return this.client.getTopupPackagesBySlug(slug);
+  }
+
+  static async listPackages(...args) {
+    this.ensureInitialized();
+    return this.client.listPackages(...args);
+  }
+
   static async orderProfiles(packageInfoListOrPayload, options = {}) {
     this.ensureInitialized();
     return this.client.orderProfiles(packageInfoListOrPayload, options);
@@ -43,6 +68,16 @@ class EsimAccessStatic {
   static async queryProfiles(orderNoOrPayload = "", iccid = "", pageNum = 1, pageSize = 50) {
     this.ensureInitialized();
     return this.client.queryProfiles(orderNoOrPayload, iccid, pageNum, pageSize);
+  }
+
+  static async getOrder(orderNo, iccid = "", pageNum = 1, pageSize = 50) {
+    this.ensureInitialized();
+    return this.client.getOrder(orderNo, iccid, pageNum, pageSize);
+  }
+
+  static async listProfiles(...args) {
+    this.ensureInitialized();
+    return this.client.listProfiles(...args);
   }
 
   static async cancelProfile(iccidOrPayload = "", esimTranNo = "") {
@@ -68,6 +103,11 @@ class EsimAccessStatic {
   static async queryBalance() {
     this.ensureInitialized();
     return this.client.queryBalance();
+  }
+
+  static async getBalanceValue() {
+    this.ensureInitialized();
+    return this.client.getBalanceValue();
   }
 
   static async topUp(
@@ -102,9 +142,19 @@ class EsimAccessStatic {
     return this.client.queryUsage(esimTranNoListOrPayload);
   }
 
+  static async listUsage(...args) {
+    this.ensureInitialized();
+    return this.client.listUsage(...args);
+  }
+
   static async getSupportedRegions() {
     this.ensureInitialized();
     return this.client.getSupportedRegions();
+  }
+
+  static async listSupportedRegions() {
+    this.ensureInitialized();
+    return this.client.listSupportedRegions();
   }
 }
 

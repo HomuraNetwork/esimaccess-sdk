@@ -209,3 +209,85 @@ test("convenience method overloads build official payloads", async () => {
     global.fetch = originalFetch;
   }
 });
+
+test("semantic and normalized helpers provide ergonomic sdk access", async () => {
+  const originalFetch = global.fetch;
+  const calls = [];
+
+  global.fetch = async (url, options) => {
+    calls.push({ url: String(url), body: options.body });
+
+    if (String(url).endsWith("/package/list")) {
+      return createSuccessResponse({
+        packageList: [{ packageCode: "PKG1", name: "United States 1GB" }],
+      });
+    }
+
+    if (String(url).endsWith("/esim/query")) {
+      return createSuccessResponse({
+        esimList: [{ orderNo: "ORDER1", iccid: "ICCID1", esimTranNo: "TRAN1" }],
+      });
+    }
+
+    if (String(url).endsWith("/esim/usage/query")) {
+      return createSuccessResponse({
+        esimUsageList: [{ esimTranNo: "TRAN1", dataUsage: 10, totalData: 100 }],
+      });
+    }
+
+    if (String(url).endsWith("/location/list")) {
+      return createSuccessResponse({
+        locationList: [{ code: "US", name: "United States", type: 1 }],
+      });
+    }
+
+    if (String(url).endsWith("/balance/query")) {
+      return createSuccessResponse({ balance: 100000 });
+    }
+
+    return createSuccessResponse({});
+  };
+
+  try {
+    const client = await new EsimAccess(createConfig()).initialize();
+
+    const countryPackages = await client.getCountryPackages("US");
+    const topupsByIccid = await client.getTopupPackagesByIccid("ICCID1");
+    const topupsByPackageCode = await client.getTopupPackagesByPackageCode("PKG1");
+    const topupsBySlug = await client.getTopupPackagesBySlug("slug-1");
+    const packageList = await client.listPackages("US");
+    const order = await client.getOrder("ORDER1");
+    const profiles = await client.listProfiles("ORDER1");
+    const balanceValue = await client.getBalanceValue();
+    const usage = await client.listUsage(["TRAN1"]);
+    const regions = await client.listSupportedRegions();
+
+    assert.equal(countryPackages.obj.packageList[0].packageCode, "PKG1");
+    assert.equal(topupsByIccid.obj.packageList[0].packageCode, "PKG1");
+    assert.equal(topupsByPackageCode.obj.packageList[0].packageCode, "PKG1");
+    assert.equal(topupsBySlug.obj.packageList[0].packageCode, "PKG1");
+    assert.equal(packageList.count, 1);
+    assert.equal(packageList.data[0].packageCode, "PKG1");
+    assert.equal(order.obj.esimList[0].orderNo, "ORDER1");
+    assert.equal(profiles.count, 1);
+    assert.equal(profiles.data[0].esimTranNo, "TRAN1");
+    assert.equal(balanceValue, 100000);
+    assert.equal(usage.count, 1);
+    assert.equal(usage.data[0].dataUsage, 10);
+    assert.equal(regions.count, 1);
+    assert.equal(regions.data[0].code, "US");
+
+    assert.equal(
+      calls[1].body,
+      JSON.stringify({
+        locationCode: "",
+        type: "TOPUP",
+        packageCode: "",
+        slug: "",
+        iccid: "ICCID1",
+      }),
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

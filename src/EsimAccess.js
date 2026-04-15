@@ -10,6 +10,13 @@ const SmsService = require("./services/SmsService");
 const UsageService = require("./services/UsageService");
 const LocationService = require("./services/LocationService");
 const EsimAccessError = require("./errors/EsimAccessError");
+const {
+  normalizePackageListResponse,
+  normalizeRegionListResponse,
+  normalizeProfileListResponse,
+  normalizeUsageResponse,
+  normalizeBalanceResponse,
+} = require("./helpers/normalize");
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -75,6 +82,27 @@ class EsimAccess {
     return this.packagesService.getAllDataPackages(filters);
   }
 
+  async getCountryPackages(countryCode) {
+    return this.getAllDataPackages(countryCode);
+  }
+
+  async getTopupPackagesByIccid(iccid) {
+    return this.getAllDataPackages("", "TOPUP", "", "", iccid);
+  }
+
+  async getTopupPackagesByPackageCode(packageCode) {
+    return this.getAllDataPackages("", "TOPUP", packageCode);
+  }
+
+  async getTopupPackagesBySlug(slug) {
+    return this.getAllDataPackages("", "TOPUP", "", slug);
+  }
+
+  async listPackages(...args) {
+    const response = await this.getAllDataPackages(...args);
+    return normalizePackageListResponse(response);
+  }
+
   async orderProfiles(packageInfoListOrPayload, options = {}) {
     this.ensureInitialized();
 
@@ -104,6 +132,15 @@ class EsimAccess {
         });
 
     return this.ordersService.queryProfiles(payload);
+  }
+
+  async getOrder(orderNo, iccid = "", pageNum = 1, pageSize = 50) {
+    return this.queryProfiles(orderNo, iccid, pageNum, pageSize);
+  }
+
+  async listProfiles(...args) {
+    const response = await this.queryProfiles(...args);
+    return normalizeProfileListResponse(response);
   }
 
   async cancelProfile(iccidOrPayload = "", esimTranNo = "") {
@@ -163,6 +200,11 @@ class EsimAccess {
     return this.balanceService.queryBalance();
   }
 
+  async getBalanceValue() {
+    const response = await this.queryBalance();
+    return normalizeBalanceResponse(response).balance;
+  }
+
   async topUp(
     iccidOrPayload = "",
     packageCode = "",
@@ -216,9 +258,19 @@ class EsimAccess {
     return this.usageService.queryUsage(payload);
   }
 
+  async listUsage(...args) {
+    const response = await this.queryUsage(...args);
+    return normalizeUsageResponse(response);
+  }
+
   async getSupportedRegions() {
     this.ensureInitialized();
     return this.locationService.getSupportedRegions();
+  }
+
+  async listSupportedRegions() {
+    const response = await this.getSupportedRegions();
+    return normalizeRegionListResponse(response);
   }
 }
 
