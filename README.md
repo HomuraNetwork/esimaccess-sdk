@@ -18,6 +18,18 @@ Compared with hand-written signed `fetch` or `curl` calls, the SDK gives you:
 - lightweight webhook parsing helpers
 - normalized list helpers and semantic convenience methods
 
+## Design Goals
+
+This SDK tries to balance two different use cases:
+
+- staying close to the official eSIM Access API so vendor docs still map cleanly
+- feeling like a real Node.js SDK instead of a signed `curl` wrapper
+
+That is why most methods expose both:
+
+- raw payload support for full wire-level control
+- convenience overloads and normalized helpers for day-to-day application code
+
 ## Requirements
 
 - Node.js `>=18`
@@ -314,6 +326,25 @@ const usage = await client.listUsage(["25030303480009"]);
 const regions = await client.listSupportedRegions();
 ```
 
+Those helpers preserve the original response fields and also add:
+
+- `data`: normalized array form
+- `count`: item count
+- derived fields like `priceAmount`, `volumeReadable`, `supportsTopUp`, `usageRatio`, `canBeCancelled`
+
+Example:
+
+```javascript
+const packages = await client.listPackages("US");
+
+console.log(packages.data[0].price); // 57000
+console.log(packages.data[0].priceAmount); // 5.7
+console.log(packages.data[0].volume); // 1073741824
+console.log(packages.data[0].volumeReadable); // "1.00 GB"
+```
+
+If you prefer the raw official payload shape, keep using `getAllDataPackages()`, `queryProfiles()`, `queryUsage()`, and `getSupportedRegions()`.
+
 ## Webhook Helpers
 
 Webhook handling is still your application’s responsibility, but the SDK exposes small helpers so you do not have to re-define event names and basic payload parsing.
@@ -337,6 +368,12 @@ if (!isWebhookEventType(event.notifyType)) {
 ```
 
 The SDK intentionally does not auto-route webhook business logic. In most systems that part is better handled by the application because storage, retries, notifications, and state transitions are domain-specific.
+
+## Notes On Comments And Stability
+
+- Comments in the source focus on protocol quirks and non-obvious SDK decisions, not line-by-line narration.
+- Semantic helpers are additive convenience APIs; the raw methods remain the most stable match to vendor documentation.
+- Normalized fields are derived from the current public API and are meant to improve ergonomics, but your application should still retain raw identifiers like `orderNo`, `iccid`, and `esimTranNo`.
 
 ## Error Handling
 

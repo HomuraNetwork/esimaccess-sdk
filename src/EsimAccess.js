@@ -68,6 +68,8 @@ class EsimAccess {
   ) {
     this.ensureInitialized();
 
+    // Most public methods accept either ergonomic positional args or
+    // a raw API payload so callers can drop down to the official wire format.
     const filters = isPlainObject(locationCodeOrFilters)
       ? locationCodeOrFilters
       : withDefinedValues({
@@ -99,6 +101,8 @@ class EsimAccess {
   }
 
   async listPackages(...args) {
+    // Normalized helpers keep the original response fields while adding a
+    // flattened `data` array and derived fields that are easier to consume.
     const response = await this.getAllDataPackages(...args);
     return normalizePackageListResponse(response);
   }

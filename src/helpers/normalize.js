@@ -7,6 +7,7 @@ function formatMoney(value) {
     return null;
   }
 
+  // eSIM Access money fields are integer values scaled by 10,000.
   return value / 10000;
 }
 
@@ -60,6 +61,7 @@ function normalizePackage(item = {}) {
       item.supportTopUpType === 2 || item.supportTopUpType === 3,
     requiresTopUpPeriod: item.supportTopUpType === 3,
     isUnlimited: item.dataType === 4,
+    // Regions and multi-country plans arrive as a comma-delimited string.
     locationCodes:
       typeof item.location === "string"
         ? item.location
@@ -114,6 +116,7 @@ function normalizeProfile(item = {}) {
     smdpStatus: item.smdpStatus ?? null,
     esimStatus: item.esimStatus ?? null,
     packageCode: item.packageCode ?? null,
+    // This mirrors the vendor rule documented for refundable unused profiles.
     canBeCancelled:
       item.esimStatus === "GOT_RESOURCE" && item.smdpStatus === "RELEASED",
     isActive: item.esimStatus === "IN_USE" || item.smdpStatus === "ENABLED",
@@ -133,6 +136,8 @@ function normalizeProfileListResponse(response = {}) {
 function normalizeUsage(item = {}) {
   const totalData = item.totalData ?? null;
   const dataUsage = item.dataUsage ?? null;
+  // API usage updates are delayed upstream, so derived values are helpers,
+  // not a promise of real-time carrier accuracy.
   const remainData =
     typeof totalData === "number" && typeof dataUsage === "number"
       ? Math.max(totalData - dataUsage, 0)

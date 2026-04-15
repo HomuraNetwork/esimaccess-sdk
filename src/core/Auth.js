@@ -21,6 +21,7 @@ class Auth {
     const timestamp = String(Date.now());
     const requestId = crypto.randomUUID();
     const requestBody = toRequestBody(body);
+    // eSIM Access signs the exact serialized request body string.
     const signData =
       timestamp + requestId + this.config.accessCode + requestBody;
     const signature = crypto
