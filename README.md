@@ -1,13 +1,21 @@
 # esimaccess-sdk
 
-Node.js SDK for the [eSIM Access reseller API](https://docs.esimaccess.com/).
+Unofficial Node.js SDK for the [eSIM Access reseller API](https://docs.esimaccess.com/).
 
-The SDK follows the public eSIM Access API closely and automatically handles:
+This project is not affiliated with or endorsed by eSIM Access. It was built to provide a more ergonomic Node.js developer experience on top of the public reseller API.
 
-- `RT-AccessCode`
-- `RT-RequestID`
-- `RT-Timestamp`
-- `RT-Signature`
+This SDK was inspired by the package shape and usability of `airalo-nodejs-sdk`, but it is an independent implementation for eSIM Access and follows the eSIM Access API and authentication model.
+
+## What It Adds
+
+Compared with hand-written signed `fetch` or `curl` calls, the SDK gives you:
+
+- automatic `RT-AccessCode`, `RT-RequestID`, `RT-Timestamp`, `RT-Signature`
+- a built-in `8 req/s` rate limiter by default
+- instance mode and static mode APIs
+- convenience overloads for common operations
+- consistent `EsimAccessError` errors
+- lightweight webhook parsing helpers
 
 ## Requirements
 
@@ -92,26 +100,55 @@ const client = new EsimAccess({
 });
 ```
 
-## API Methods
+## Ergonomic Method Forms
 
-### Get all data packages
+Most methods support two styles:
+
+- convenience arguments for common use
+- raw object payloads for full API control
+
+### Get packages
+
+Convenience form:
 
 ```javascript
-const response = await client.getAllDataPackages({
-  locationCode: "US",
-});
+const packages = await client.getAllDataPackages("US");
+const topups = await client.getAllDataPackages("US", "TOPUP", "PKG1");
 ```
 
-Top-up package lookup:
+Raw payload form:
 
 ```javascript
-const response = await client.getAllDataPackages({
+const packages = await client.getAllDataPackages({
+  locationCode: "US",
   type: "TOPUP",
-  iccid: "89852000263213655345",
+  packageCode: "PKG1",
+  slug: "",
+  iccid: "",
 });
 ```
 
 ### Order profiles
+
+Convenience form:
+
+```javascript
+const response = await client.orderProfiles(
+  [
+    {
+      packageCode: "7aa948d363",
+      count: 1,
+      price: 15000,
+    },
+  ],
+  {
+    transactionId: "your_txn_id",
+    amount: 15000,
+  },
+);
+```
+
+Raw payload form:
 
 ```javascript
 const response = await client.orderProfiles({
@@ -129,6 +166,14 @@ const response = await client.orderProfiles({
 
 ### Query profiles
 
+Convenience form:
+
+```javascript
+const response = await client.queryProfiles("B25080914060004", "", 1, 50);
+```
+
+Raw payload form:
+
 ```javascript
 const response = await client.queryProfiles({
   orderNo: "B25080914060004",
@@ -140,45 +185,37 @@ const response = await client.queryProfiles({
 });
 ```
 
-### Cancel profile
+### Profile actions
 
 ```javascript
-const response = await client.cancelProfile({
-  esimTranNo: "23120118156818",
-});
+await client.cancelProfile("ICCID_VALUE", "ESIM_TRAN_NO");
+await client.suspendProfile("ICCID_VALUE", "ESIM_TRAN_NO");
+await client.unsuspendProfile("ICCID_VALUE", "ESIM_TRAN_NO");
+await client.revokeProfile("ICCID_VALUE", "ESIM_TRAN_NO");
 ```
 
-### Suspend profile
+You can also pass raw payload objects.
+
+### Balance and regions
 
 ```javascript
-const response = await client.suspendProfile({
-  iccid: "89852245280001138065",
-});
-```
-
-### Unsuspend profile
-
-```javascript
-const response = await client.unsuspendProfile({
-  iccid: "89852245280001138065",
-});
-```
-
-### Revoke profile
-
-```javascript
-const response = await client.revokeProfile({
-  iccid: "89852245280001138065",
-});
-```
-
-### Query balance
-
-```javascript
-const response = await client.queryBalance();
+const balance = await client.queryBalance();
+const regions = await client.getSupportedRegions();
 ```
 
 ### Top up
+
+Convenience form:
+
+```javascript
+const response = await client.topUp(
+  "89852000263213655345",
+  "TOPUP_JC172",
+  "1747191693771_topup_partner7",
+);
+```
+
+Raw payload form:
 
 ```javascript
 const response = await client.topUp({
@@ -193,23 +230,29 @@ const response = await client.topUp({
 String shortcut:
 
 ```javascript
-const response = await client.setWebhook(
-  "https://webhook.endpoint.site/unique-webhook",
-);
+await client.setWebhook("https://webhook.endpoint.site/unique-webhook");
 ```
 
 Object payload:
 
 ```javascript
-const response = await client.setWebhook({
+await client.setWebhook({
   webhook: "https://webhook.endpoint.site/unique-webhook",
 });
 ```
 
 ### Send SMS
 
+Convenience form:
+
 ```javascript
-const response = await client.sendSms({
+await client.sendSms("23072017992029", "Your Message!");
+```
+
+Raw payload form:
+
+```javascript
+await client.sendSms({
   esimTranNo: "23072017992029",
   message: "Your Message!",
 });
@@ -217,19 +260,45 @@ const response = await client.sendSms({
 
 ### Query usage
 
+Convenience form:
+
 ```javascript
-const response = await client.queryUsage({
+await client.queryUsage(["25030303480009"]);
+```
+
+Raw payload form:
+
+```javascript
+await client.queryUsage({
   esimTranNoList: ["25030303480009"],
 });
 ```
 
-### Get supported regions
+## Webhook Helpers
+
+Webhook handling is still your application’s responsibility, but the SDK exposes small helpers so you do not have to re-define event names and basic payload parsing.
 
 ```javascript
-const response = await client.getSupportedRegions();
+const {
+  WEBHOOK_TYPES,
+  isWebhookEventType,
+  parseWebhookEvent,
+} = require("esimaccess-sdk");
+
+const event = parseWebhookEvent(req.body);
+
+if (event.notifyType === WEBHOOK_TYPES.DATA_USAGE) {
+  console.log(event.iccid, event.remainThreshold);
+}
+
+if (!isWebhookEventType(event.notifyType)) {
+  console.log("Unknown webhook type", event.raw);
+}
 ```
 
-## Error handling
+The SDK intentionally does not auto-route webhook business logic. In most systems that part is better handled by the application because storage, retries, notifications, and state transitions are domain-specific.
+
+## Error Handling
 
 The SDK throws `EsimAccessError` for:
 
@@ -273,5 +342,6 @@ try {
 ## Development
 
 ```bash
+npm run lint
 npm test
 ```

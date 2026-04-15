@@ -86,6 +86,9 @@ declare namespace EsimAccessSDK {
   export interface OrderProfilesRequest extends CommonIdentifierRequest {
     packageCode?: string;
     packageCodes?: string[];
+    transactionId?: string;
+    amount?: number;
+    packageInfoList?: LooseObject[];
   }
 
   export interface QueryProfilesRequest extends CommonIdentifierRequest {}
@@ -123,6 +126,12 @@ declare namespace EsimAccessSDK {
     endTime?: string;
     pageNum?: number;
     pageSize?: number;
+    esimTranNoList?: string[];
+  }
+
+  export interface OrderProfilesOptions extends LooseObject {
+    transactionId?: string;
+    amount?: number;
   }
 
   export interface DataPackage extends LooseObject {
@@ -190,6 +199,54 @@ declare namespace EsimAccessSDK {
     total?: number;
   }
 
+  export interface WebhookEventContent extends LooseObject {
+    orderNo?: string;
+    iccid?: string;
+    esimTranNo?: string;
+    transactionId?: string;
+    esimStatus?: string;
+    smdpStatus?: string;
+    remainThreshold?: number;
+  }
+
+  export interface WebhookEventPayload extends LooseObject {
+    notifyType?: string;
+    eventGenerateTime?: string;
+    notifyId?: string;
+    content?: WebhookEventContent;
+  }
+
+  export interface ParsedWebhookEvent {
+    raw: WebhookEventPayload;
+    notifyType: string | undefined;
+    isKnownType: boolean;
+    eventGenerateTime: string | null;
+    notifyId: string | null;
+    content: WebhookEventContent;
+    orderNo: string | null;
+    iccid: string | null;
+    esimTranNo: string | null;
+    transactionId: string | null;
+    esimStatus: string | null;
+    smdpStatus: string | null;
+    remainThreshold: number | null;
+  }
+
+  export const WEBHOOK_TYPES: {
+    readonly CHECK_HEALTH: "CHECK_HEALTH";
+    readonly ORDER_STATUS: "ORDER_STATUS";
+    readonly SMDP_EVENT: "SMDP_EVENT";
+    readonly ESIM_STATUS: "ESIM_STATUS";
+    readonly DATA_USAGE: "DATA_USAGE";
+    readonly VALIDITY_USAGE: "VALIDITY_USAGE";
+  };
+
+  export function isWebhookEventType(value: unknown): boolean;
+
+  export function parseWebhookEvent(
+    payload: WebhookEventPayload,
+  ): ParsedWebhookEvent;
+
   export class EsimAccessError extends Error {
     code: string | number | null;
     status: number | null;
@@ -212,42 +269,89 @@ declare namespace EsimAccessSDK {
     getAllDataPackages(
       filters?: GetAllDataPackagesRequest,
     ): Promise<ApiResult<DataPackageListResult>>;
+    getAllDataPackages(
+      locationCode?: string,
+      type?: string,
+      packageCode?: string,
+      slug?: string,
+      iccid?: string,
+      dataType?: number,
+    ): Promise<ApiResult<DataPackageListResult>>;
 
     orderProfiles(
       payload: OrderProfilesRequest,
+    ): Promise<ApiResult<ProfileOperationResult>>;
+    orderProfiles(
+      packageInfoList: LooseObject[],
+      options?: OrderProfilesOptions,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     queryProfiles(
       payload: QueryProfilesRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
+    queryProfiles(
+      orderNo?: string,
+      iccid?: string,
+      pageNum?: number,
+      pageSize?: number,
+    ): Promise<ApiResult<ProfileOperationResult>>;
 
     cancelProfile(
       payload: CancelProfileRequest,
+    ): Promise<ApiResult<ProfileOperationResult>>;
+    cancelProfile(
+      iccid?: string,
+      esimTranNo?: string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     suspendProfile(
       payload: SuspendProfileRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
+    suspendProfile(
+      iccid?: string,
+      esimTranNo?: string,
+    ): Promise<ApiResult<ProfileOperationResult>>;
 
     unsuspendProfile(
       payload: UnsuspendProfileRequest,
+    ): Promise<ApiResult<ProfileOperationResult>>;
+    unsuspendProfile(
+      iccid?: string,
+      esimTranNo?: string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     revokeProfile(
       payload: RevokeProfileRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
+    revokeProfile(
+      iccid?: string,
+      esimTranNo?: string,
+    ): Promise<ApiResult<ProfileOperationResult>>;
 
     queryBalance(): Promise<ApiResult<BalanceResult>>;
 
     topUp(payload: TopUpRequest): Promise<ApiResult<ProfileOperationResult>>;
+    topUp(
+      iccid?: string,
+      packageCode?: string,
+      transactionId?: string,
+      esimTranNo?: string,
+      periodNum?: number,
+    ): Promise<ApiResult<ProfileOperationResult>>;
 
     setWebhook(
       webhookOrPayload: WebhookInput,
     ): Promise<ApiResult<WebhookResult>>;
 
     sendSms(payload: SendSmsRequest): Promise<ApiResult<SmsResult>>;
+    sendSms(
+      esimTranNo?: string,
+      message?: string,
+      iccid?: string,
+    ): Promise<ApiResult<SmsResult>>;
 
     queryUsage(payload: QueryUsageRequest): Promise<ApiResult<UsageResult>>;
+    queryUsage(esimTranNoList: string[]): Promise<ApiResult<UsageResult>>;
 
     getSupportedRegions(): Promise<ApiResult<RegionListResult>>;
   }
@@ -261,42 +365,89 @@ declare namespace EsimAccessSDK {
     static getAllDataPackages(
       filters?: GetAllDataPackagesRequest,
     ): Promise<ApiResult<DataPackageListResult>>;
+    static getAllDataPackages(
+      locationCode?: string,
+      type?: string,
+      packageCode?: string,
+      slug?: string,
+      iccid?: string,
+      dataType?: number,
+    ): Promise<ApiResult<DataPackageListResult>>;
 
     static orderProfiles(
       payload: OrderProfilesRequest,
+    ): Promise<ApiResult<ProfileOperationResult>>;
+    static orderProfiles(
+      packageInfoList: LooseObject[],
+      options?: OrderProfilesOptions,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     static queryProfiles(
       payload: QueryProfilesRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
+    static queryProfiles(
+      orderNo?: string,
+      iccid?: string,
+      pageNum?: number,
+      pageSize?: number,
+    ): Promise<ApiResult<ProfileOperationResult>>;
 
     static cancelProfile(
       payload: CancelProfileRequest,
+    ): Promise<ApiResult<ProfileOperationResult>>;
+    static cancelProfile(
+      iccid?: string,
+      esimTranNo?: string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     static suspendProfile(
       payload: SuspendProfileRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
+    static suspendProfile(
+      iccid?: string,
+      esimTranNo?: string,
+    ): Promise<ApiResult<ProfileOperationResult>>;
 
     static unsuspendProfile(
       payload: UnsuspendProfileRequest,
+    ): Promise<ApiResult<ProfileOperationResult>>;
+    static unsuspendProfile(
+      iccid?: string,
+      esimTranNo?: string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     static revokeProfile(
       payload: RevokeProfileRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
+    static revokeProfile(
+      iccid?: string,
+      esimTranNo?: string,
+    ): Promise<ApiResult<ProfileOperationResult>>;
 
     static queryBalance(): Promise<ApiResult<BalanceResult>>;
 
     static topUp(payload: TopUpRequest): Promise<ApiResult<ProfileOperationResult>>;
+    static topUp(
+      iccid?: string,
+      packageCode?: string,
+      transactionId?: string,
+      esimTranNo?: string,
+      periodNum?: number,
+    ): Promise<ApiResult<ProfileOperationResult>>;
 
     static setWebhook(
       webhookOrPayload: WebhookInput,
     ): Promise<ApiResult<WebhookResult>>;
 
     static sendSms(payload: SendSmsRequest): Promise<ApiResult<SmsResult>>;
+    static sendSms(
+      esimTranNo?: string,
+      message?: string,
+      iccid?: string,
+    ): Promise<ApiResult<SmsResult>>;
 
     static queryUsage(payload: QueryUsageRequest): Promise<ApiResult<UsageResult>>;
+    static queryUsage(esimTranNoList: string[]): Promise<ApiResult<UsageResult>>;
 
     static getSupportedRegions(): Promise<ApiResult<RegionListResult>>;
   }

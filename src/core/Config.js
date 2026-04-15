@@ -22,7 +22,6 @@ class Config {
     }
 
     try {
-      // eslint-disable-next-line no-new
       new URL(this.baseUrl);
     } catch {
       throw new EsimAccessError("`baseUrl` must be a valid URL.");
