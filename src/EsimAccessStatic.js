@@ -16,39 +16,53 @@ class EsimAccessStatic {
     }
   }
 
-  static async getAllDataPackages(filters = {}) {
+  static async getAllDataPackages(
+    locationCodeOrFilters = "",
+    type = "BASE",
+    packageCode = "",
+    slug = "",
+    iccid = "",
+    dataType,
+  ) {
     this.ensureInitialized();
-    return this.client.getAllDataPackages(filters);
+    return this.client.getAllDataPackages(
+      locationCodeOrFilters,
+      type,
+      packageCode,
+      slug,
+      iccid,
+      dataType,
+    );
   }
 
-  static async orderProfiles(payload) {
+  static async orderProfiles(packageInfoListOrPayload, options = {}) {
     this.ensureInitialized();
-    return this.client.orderProfiles(payload);
+    return this.client.orderProfiles(packageInfoListOrPayload, options);
   }
 
-  static async queryProfiles(payload) {
+  static async queryProfiles(orderNoOrPayload = "", iccid = "", pageNum = 1, pageSize = 50) {
     this.ensureInitialized();
-    return this.client.queryProfiles(payload);
+    return this.client.queryProfiles(orderNoOrPayload, iccid, pageNum, pageSize);
   }
 
-  static async cancelProfile(payload) {
+  static async cancelProfile(iccidOrPayload = "", esimTranNo = "") {
     this.ensureInitialized();
-    return this.client.cancelProfile(payload);
+    return this.client.cancelProfile(iccidOrPayload, esimTranNo);
   }
 
-  static async suspendProfile(payload) {
+  static async suspendProfile(iccidOrPayload = "", esimTranNo = "") {
     this.ensureInitialized();
-    return this.client.suspendProfile(payload);
+    return this.client.suspendProfile(iccidOrPayload, esimTranNo);
   }
 
-  static async unsuspendProfile(payload) {
+  static async unsuspendProfile(iccidOrPayload = "", esimTranNo = "") {
     this.ensureInitialized();
-    return this.client.unsuspendProfile(payload);
+    return this.client.unsuspendProfile(iccidOrPayload, esimTranNo);
   }
 
-  static async revokeProfile(payload) {
+  static async revokeProfile(iccidOrPayload = "", esimTranNo = "") {
     this.ensureInitialized();
-    return this.client.revokeProfile(payload);
+    return this.client.revokeProfile(iccidOrPayload, esimTranNo);
   }
 
   static async queryBalance() {
@@ -56,9 +70,21 @@ class EsimAccessStatic {
     return this.client.queryBalance();
   }
 
-  static async topUp(payload) {
+  static async topUp(
+    iccidOrPayload = "",
+    packageCode = "",
+    transactionId = "",
+    esimTranNo = "",
+    periodNum,
+  ) {
     this.ensureInitialized();
-    return this.client.topUp(payload);
+    return this.client.topUp(
+      iccidOrPayload,
+      packageCode,
+      transactionId,
+      esimTranNo,
+      periodNum,
+    );
   }
 
   static async setWebhook(webhookOrPayload) {
@@ -66,14 +92,14 @@ class EsimAccessStatic {
     return this.client.setWebhook(webhookOrPayload);
   }
 
-  static async sendSms(payload) {
+  static async sendSms(esimTranNoOrPayload = "", message = "", iccid = "") {
     this.ensureInitialized();
-    return this.client.sendSms(payload);
+    return this.client.sendSms(esimTranNoOrPayload, message, iccid);
   }
 
-  static async queryUsage(payload) {
+  static async queryUsage(esimTranNoListOrPayload = []) {
     this.ensureInitialized();
-    return this.client.queryUsage(payload);
+    return this.client.queryUsage(esimTranNoListOrPayload);
   }
 
   static async getSupportedRegions() {

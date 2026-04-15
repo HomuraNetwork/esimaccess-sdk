@@ -11,6 +11,16 @@ const UsageService = require("./services/UsageService");
 const LocationService = require("./services/LocationService");
 const EsimAccessError = require("./errors/EsimAccessError");
 
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function withDefinedValues(input) {
+  return Object.fromEntries(
+    Object.entries(input).filter(([, value]) => value !== undefined),
+  );
+}
+
 class EsimAccess {
   constructor(config) {
     this.config = new Config(config);
@@ -41,38 +51,110 @@ class EsimAccess {
     }
   }
 
-  async getAllDataPackages(filters = {}) {
+  async getAllDataPackages(
+    locationCodeOrFilters = "",
+    type = "BASE",
+    packageCode = "",
+    slug = "",
+    iccid = "",
+    dataType,
+  ) {
     this.ensureInitialized();
+
+    const filters = isPlainObject(locationCodeOrFilters)
+      ? locationCodeOrFilters
+      : withDefinedValues({
+          locationCode: locationCodeOrFilters,
+          type,
+          packageCode,
+          slug,
+          iccid,
+          dataType,
+        });
+
     return this.packagesService.getAllDataPackages(filters);
   }
 
-  async orderProfiles(payload) {
+  async orderProfiles(packageInfoListOrPayload, options = {}) {
     this.ensureInitialized();
+
+    const payload = isPlainObject(packageInfoListOrPayload)
+      ? packageInfoListOrPayload
+      : withDefinedValues({
+          transactionId: options.transactionId,
+          amount: options.amount,
+          packageInfoList: packageInfoListOrPayload,
+        });
+
     return this.ordersService.orderProfiles(payload);
   }
 
-  async queryProfiles(payload) {
+  async queryProfiles(orderNoOrPayload = "", iccid = "", pageNum = 1, pageSize = 50) {
     this.ensureInitialized();
+
+    const payload = isPlainObject(orderNoOrPayload)
+      ? orderNoOrPayload
+      : withDefinedValues({
+          orderNo: orderNoOrPayload,
+          iccid,
+          pager: {
+            pageNum,
+            pageSize,
+          },
+        });
+
     return this.ordersService.queryProfiles(payload);
   }
 
-  async cancelProfile(payload) {
+  async cancelProfile(iccidOrPayload = "", esimTranNo = "") {
     this.ensureInitialized();
+
+    const payload = isPlainObject(iccidOrPayload)
+      ? iccidOrPayload
+      : withDefinedValues({
+          iccid: iccidOrPayload,
+          esimTranNo,
+        });
+
     return this.ordersService.cancelProfile(payload);
   }
 
-  async suspendProfile(payload) {
+  async suspendProfile(iccidOrPayload = "", esimTranNo = "") {
     this.ensureInitialized();
+
+    const payload = isPlainObject(iccidOrPayload)
+      ? iccidOrPayload
+      : withDefinedValues({
+          iccid: iccidOrPayload,
+          esimTranNo,
+        });
+
     return this.ordersService.suspendProfile(payload);
   }
 
-  async unsuspendProfile(payload) {
+  async unsuspendProfile(iccidOrPayload = "", esimTranNo = "") {
     this.ensureInitialized();
+
+    const payload = isPlainObject(iccidOrPayload)
+      ? iccidOrPayload
+      : withDefinedValues({
+          iccid: iccidOrPayload,
+          esimTranNo,
+        });
+
     return this.ordersService.unsuspendProfile(payload);
   }
 
-  async revokeProfile(payload) {
+  async revokeProfile(iccidOrPayload = "", esimTranNo = "") {
     this.ensureInitialized();
+
+    const payload = isPlainObject(iccidOrPayload)
+      ? iccidOrPayload
+      : withDefinedValues({
+          iccid: iccidOrPayload,
+          esimTranNo,
+        });
+
     return this.ordersService.revokeProfile(payload);
   }
 
@@ -81,8 +163,25 @@ class EsimAccess {
     return this.balanceService.queryBalance();
   }
 
-  async topUp(payload) {
+  async topUp(
+    iccidOrPayload = "",
+    packageCode = "",
+    transactionId = "",
+    esimTranNo = "",
+    periodNum,
+  ) {
     this.ensureInitialized();
+
+    const payload = isPlainObject(iccidOrPayload)
+      ? iccidOrPayload
+      : withDefinedValues({
+          iccid: iccidOrPayload,
+          packageCode,
+          transactionId,
+          esimTranNo,
+          periodNum,
+        });
+
     return this.ordersService.topUp(payload);
   }
 
@@ -91,13 +190,29 @@ class EsimAccess {
     return this.webhookService.setWebhook(webhookOrPayload);
   }
 
-  async sendSms(payload) {
+  async sendSms(esimTranNoOrPayload = "", message = "", iccid = "") {
     this.ensureInitialized();
+
+    const payload = isPlainObject(esimTranNoOrPayload)
+      ? esimTranNoOrPayload
+      : withDefinedValues({
+          esimTranNo: esimTranNoOrPayload,
+          message,
+          iccid,
+        });
+
     return this.smsService.sendSms(payload);
   }
 
-  async queryUsage(payload) {
+  async queryUsage(esimTranNoListOrPayload = []) {
     this.ensureInitialized();
+
+    const payload = isPlainObject(esimTranNoListOrPayload)
+      ? esimTranNoListOrPayload
+      : {
+          esimTranNoList: esimTranNoListOrPayload,
+        };
+
     return this.usageService.queryUsage(payload);
   }
 

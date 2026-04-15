@@ -91,8 +91,8 @@ test("SDK methods call the documented endpoints", async () => {
       ],
     );
 
-    assert.equal(calls[7].body, "");
-    assert.equal(calls[12].body, "");
+    assert.equal(calls[7].body, JSON.stringify({}));
+    assert.equal(calls[12].body, JSON.stringify({}));
     assert.equal(
       calls[9].body,
       JSON.stringify({ webhook: "https://example.com/webhook" }),
@@ -118,5 +118,94 @@ test("EsimAccessStatic proxies to the instance client", async () => {
   } finally {
     global.fetch = originalFetch;
     EsimAccessStatic.client = undefined;
+  }
+});
+
+test("convenience method overloads build official payloads", async () => {
+  const originalFetch = global.fetch;
+  const calls = [];
+
+  global.fetch = async (url, options) => {
+    calls.push({ url: String(url), body: options.body });
+    return createSuccessResponse({ ok: true });
+  };
+
+  try {
+    const client = await new EsimAccess(createConfig()).initialize();
+
+    await client.getAllDataPackages("US", "TOPUP", "PKG1", "slug-1", "iccid-1", 2);
+    await client.orderProfiles(
+      [{ packageCode: "PKG1", count: 1, price: 15000 }],
+      { transactionId: "txn-1", amount: 15000 },
+    );
+    await client.queryProfiles("ORDER1", "ICCID1", 2, 20);
+    await client.cancelProfile("ICCID1", "TRAN1");
+    await client.topUp("ICCID1", "TOPUP1", "TXN2", "TRAN2", 3);
+    await client.sendSms("TRAN1", "hello", "ICCID1");
+    await client.queryUsage(["TRAN1", "TRAN2"]);
+
+    assert.equal(
+      calls[0].body,
+      JSON.stringify({
+        locationCode: "US",
+        type: "TOPUP",
+        packageCode: "PKG1",
+        slug: "slug-1",
+        iccid: "iccid-1",
+        dataType: 2,
+      }),
+    );
+    assert.equal(
+      calls[1].body,
+      JSON.stringify({
+        transactionId: "txn-1",
+        amount: 15000,
+        packageInfoList: [{ packageCode: "PKG1", count: 1, price: 15000 }],
+      }),
+    );
+    assert.equal(
+      calls[2].body,
+      JSON.stringify({
+        orderNo: "ORDER1",
+        iccid: "ICCID1",
+        pager: {
+          pageNum: 2,
+          pageSize: 20,
+        },
+      }),
+    );
+    assert.equal(
+      calls[3].body,
+      JSON.stringify({
+        iccid: "ICCID1",
+        esimTranNo: "TRAN1",
+      }),
+    );
+    assert.equal(
+      calls[4].body,
+      JSON.stringify({
+        iccid: "ICCID1",
+        packageCode: "TOPUP1",
+        transactionId: "TXN2",
+        esimTranNo: "TRAN2",
+        periodNum: 3,
+      }),
+    );
+    assert.equal(
+      calls[5].body,
+      JSON.stringify({
+        esimTranNo: "TRAN1",
+        message: "hello",
+        iccid: "ICCID1",
+      }),
+    );
+    assert.equal(
+      calls[6].body,
+      JSON.stringify({
+        esimTranNoList: ["TRAN1", "TRAN2"],
+      }),
+    );
+  } finally {
+    global.fetch = originalFetch;
   }
 });
