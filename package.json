@@ -1,0 +1,22 @@
+{
+  "name": "esimaccess-sdk",
+  "version": "0.1.0",
+  "description": "Node.js SDK for the eSIM Access reseller API",
+  "main": "index.js",
+  "types": "src/EsimAccess.d.ts",
+  "scripts": {
+    "test": "node --test",
+    "lint": "node --eval \"console.log('No lint configured')\""
+  },
+  "keywords": [
+    "esimaccess",
+    "esim",
+    "sdk",
+    "api",
+    "reseller"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}
