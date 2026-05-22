@@ -1,3 +1,6 @@
+> [!WARNING]
+> This SDK was written by Codex and has not been independently tested.
+
 # esimaccess-sdk
 
 Unofficial Node.js SDK for the [eSIM Access reseller API](https://docs.esimaccess.com/).
