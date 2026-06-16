@@ -204,14 +204,25 @@ declare namespace EsimAccessSDK {
     speed?: string | null;
     supportTopUpType?: number | null;
     locationNetworkList: LooseObject[];
+    moneyScale?: number;
+    priceRaw?: number | null;
+    retailPriceRaw?: number | null;
     priceAmount?: number | null;
     retailPriceAmount?: number | null;
+    currency?: string | null;
     volumeBytes?: number | null;
     volumeReadable?: string | null;
     supportsTopUp?: boolean;
     requiresTopUpPeriod?: boolean;
     isUnlimited?: boolean;
+    packageKind?: "plan" | "topup";
+    isTopupPackage?: boolean;
+    fupPolicy?: string | null;
+    ipExport?: string | null;
+    networkNames?: string[];
+    networkSummary?: string | null;
     locationCodes: string[];
+    countryCodes?: string[];
   }
 
   export interface NormalizedRegion extends Region {

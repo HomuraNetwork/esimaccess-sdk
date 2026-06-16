@@ -35,7 +35,50 @@ function isRegionalCode(code) {
   return typeof code === "string" && code.startsWith("!");
 }
 
+function cleanString(value) {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function normalizeLocationCodes(location) {
+  return typeof location === "string"
+    ? location
+        .split(",")
+        .map((code) => code.trim())
+        .filter(Boolean)
+    : [];
+}
+
+function normalizeCountryCode(code) {
+  const normalized = String(code || "").trim().toLowerCase();
+  return /^[a-z]{2}$/.test(normalized) ? normalized : null;
+}
+
+function summarizeNetworks(locationNetworkList) {
+  const operators = [];
+  for (const location of asArray(locationNetworkList)) {
+    for (const operator of asArray(location?.operatorList)) {
+      const name = cleanString(operator?.operatorName);
+      const networkType = cleanString(operator?.networkType);
+      if (!name) continue;
+      operators.push(networkType ? `${name} ${networkType}` : name);
+    }
+  }
+  return Array.from(new Set(operators));
+}
+
+function inferPackageKind(item) {
+  const explicitType = String(item.type || item.packageType || "").toLowerCase();
+  return explicitType === "topup" || explicitType === "top-up" ? "topup" : "plan";
+}
+
 function normalizePackage(item = {}) {
+  const locationCodes = normalizeLocationCodes(item.location);
+  const countryCodes = Array.from(
+    new Set(locationCodes.map(normalizeCountryCode).filter(Boolean)),
+  );
+  const networkNames = summarizeNetworks(item.locationNetworkList);
+  const packageKind = inferPackageKind(item);
+
   return {
     ...item,
     packageCode: item.packageCode ?? null,
@@ -53,22 +96,27 @@ function normalizePackage(item = {}) {
     speed: item.speed ?? null,
     supportTopUpType: item.supportTopUpType ?? null,
     locationNetworkList: asArray(item.locationNetworkList),
+    moneyScale: 10000,
+    priceRaw: item.price ?? null,
+    retailPriceRaw: item.retailPrice ?? null,
     priceAmount: formatMoney(item.price),
     retailPriceAmount: formatMoney(item.retailPrice),
+    currency: item.currencyCode ?? null,
     volumeBytes: item.volume ?? null,
     volumeReadable: formatBytes(item.volume),
     supportsTopUp:
       item.supportTopUpType === 2 || item.supportTopUpType === 3,
     requiresTopUpPeriod: item.supportTopUpType === 3,
     isUnlimited: item.dataType === 4,
+    packageKind,
+    isTopupPackage: packageKind === "topup",
+    fupPolicy: cleanString(item.fupPolicy),
+    ipExport: cleanString(item.ipExport),
+    networkNames,
+    networkSummary: networkNames.join(", ") || null,
     // Regions and multi-country plans arrive as a comma-delimited string.
-    locationCodes:
-      typeof item.location === "string"
-        ? item.location
-            .split(",")
-            .map((code) => code.trim())
-            .filter(Boolean)
-        : [],
+    locationCodes,
+    countryCodes,
   };
 }
 
