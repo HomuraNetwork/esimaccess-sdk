@@ -134,14 +134,48 @@ declare namespace EsimAccessSDK {
     amount?: number;
   }
 
+  export interface PackageDescription extends LooseObject {
+    title?: string | null;
+    content?: string | null;
+    text?: string | null;
+    description?: string | null;
+    value?: string | null;
+  }
+
+  export interface NormalizedPackageDescription extends PackageDescription {
+    title: string | null;
+    content: string | null;
+  }
+
   export interface DataPackage extends LooseObject {
-    packageCode?: string;
-    packageName?: string;
-    countryCode?: string;
-    countryName?: string;
-    validity?: number;
+    packageCode?: string | null;
+    slug?: string | null;
+    name?: string | null;
+    packageName?: string | null;
+    countryCode?: string | null;
+    countryName?: string | null;
+    validity?: number | null;
     dataAmount?: number | string;
     unit?: string;
+    price?: number | null;
+    retailPrice?: number | null;
+    currencyCode?: string | null;
+    volume?: number | null;
+    smsStatus?: number | null;
+    dataType?: number | null;
+    duration?: number | null;
+    durationUnit?: string | null;
+    location?: string | null;
+    favorite?: boolean;
+    speed?: string | null;
+    supportTopUpType?: number | null;
+    activeType?: number | null;
+    unusedValidTime?: number | null;
+    description?: string | null;
+    descriptionList?: Array<PackageDescription | string> | null;
+    fupPolicy?: string | null;
+    ipExport?: string | null;
+    locationNetworkList?: LooseObject[] | null;
   }
 
   export interface DataPackageListResult extends LooseObject {
@@ -202,6 +236,20 @@ declare namespace EsimAccessSDK {
   export interface NormalizedPackage extends DataPackage {
     slug?: string | null;
     speed?: string | null;
+    activeType?: number | null;
+    activationPolicy?:
+      | "first-installation"
+      | "first-network-connection"
+      | "after-purchase"
+      | null;
+    unusedValidTime?: number | null;
+    smsStatus?: number | null;
+    smsMode?: "unsupported" | "api-and-device" | "api-only" | null;
+    hasDeviceSmsAllowance?: boolean;
+    description?: string | null;
+    descriptionList: Array<PackageDescription | string>;
+    descriptionEntries: NormalizedPackageDescription[];
+    descriptionText?: string | null;
     supportTopUpType?: number | null;
     locationNetworkList: LooseObject[];
     moneyScale?: number;
