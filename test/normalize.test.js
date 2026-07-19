@@ -66,6 +66,61 @@ test("normalizePackage distinguishes topup package kind from topup support", () 
   assert.equal(topup.isTopupPackage, true);
 });
 
+test("normalizePackage exposes activation and structured package descriptions without hiding raw conflicts", () => {
+  const descriptions = [
+    {
+      title: "High-Speed Data",
+      content: "75GB of high-speed data during the validity period.",
+    },
+    {
+      title: "Local Calls",
+      content: "Unlimited local calling within Canada during the validity period.",
+    },
+    {
+      title: "SMS",
+      content: "Unlimited SMS and MMS during the validity period.",
+    },
+    {
+      title: "Check Usage",
+      content: "Send a text message with the keyword CHECK to 1888.",
+    },
+  ];
+  const pkg = normalizePackage({
+    packageCode: "PMJ9AFZEP",
+    activeType: 3,
+    unusedValidTime: 1,
+    smsStatus: 0,
+    descriptionList: descriptions,
+  });
+
+  assert.equal(pkg.activeType, 3);
+  assert.equal(pkg.activationPolicy, "after-purchase");
+  assert.equal(pkg.unusedValidTime, 1);
+  assert.equal(pkg.smsStatus, 0);
+  assert.equal(pkg.smsMode, "unsupported");
+  assert.equal(pkg.hasDeviceSmsAllowance, true);
+  assert.equal(pkg.descriptionList, descriptions);
+  assert.deepEqual(pkg.descriptionEntries[2], descriptions[2]);
+  assert.match(pkg.descriptionText, /Unlimited SMS and MMS/);
+  assert.doesNotMatch(pkg.descriptionText, /\[object Object\]/);
+});
+
+test("normalizePackage accepts legacy string descriptions and unknown enum values", () => {
+  const pkg = normalizePackage({
+    activeType: 99,
+    smsStatus: 99,
+    description: "Primary description",
+    descriptionList: ["Additional description", null, {}],
+  });
+
+  assert.equal(pkg.activationPolicy, null);
+  assert.equal(pkg.smsMode, null);
+  assert.deepEqual(pkg.descriptionEntries, [
+    { title: null, content: "Primary description" },
+    { title: null, content: "Additional description" },
+  ]);
+});
+
 test("normalizePackageListResponse exposes a normalized data array", () => {
   const response = normalizePackageListResponse({
     success: true,

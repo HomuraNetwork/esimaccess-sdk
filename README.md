@@ -21,6 +21,15 @@ Compared with hand-written signed `fetch` or `curl` calls, the SDK gives you:
 - lightweight webhook parsing helpers
 - normalized list helpers and semantic convenience methods
 
+Package normalization keeps the supplier fields intact and adds convenience
+fields alongside them. In particular, `activeType` is preserved while
+`activationPolicy` exposes its known meaning, and `descriptionList` is preserved
+while `descriptionEntries` and `descriptionText` provide safe structured and
+plain-text forms. Conflicting supplier data is not silently overwritten: for
+example, `smsStatus`/`smsMode` remain authoritative API values while
+`hasDeviceSmsAllowance` separately reports an explicit SMS or MMS allowance in
+the package description.
+
 ## Design Goals
 
 This SDK tries to balance two different use cases:

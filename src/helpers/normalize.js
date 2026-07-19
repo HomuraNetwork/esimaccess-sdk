@@ -39,6 +39,55 @@ function cleanString(value) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+const ACTIVATION_POLICY_BY_TYPE = Object.freeze({
+  1: "first-installation",
+  2: "first-network-connection",
+  3: "after-purchase",
+});
+
+const SMS_MODE_BY_STATUS = Object.freeze({
+  0: "unsupported",
+  1: "api-and-device",
+  2: "api-only",
+});
+
+function normalizeDescriptionEntry(entry) {
+  if (typeof entry === "string") {
+    const content = cleanString(entry);
+    return content ? { title: null, content } : null;
+  }
+
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+    return null;
+  }
+
+  const title = cleanString(entry.title);
+  const content = cleanString(
+    entry.content ?? entry.text ?? entry.description ?? entry.value,
+  );
+  if (!title && !content) return null;
+
+  return {
+    ...entry,
+    title,
+    content,
+  };
+}
+
+function normalizeDescriptionEntries(description, descriptionList) {
+  return [description, ...asArray(descriptionList)]
+    .map(normalizeDescriptionEntry)
+    .filter(Boolean);
+}
+
+function hasDeviceSmsAllowance(descriptionEntries) {
+  return descriptionEntries.some(({ title, content }) => {
+    const text = `${title || ""} ${content || ""}`;
+    return /\b(?:sms|mms|text messages?)\b/i.test(text) &&
+      /\b(?:unlimited|included?|allowance|messages?|texts?)\b/i.test(text);
+  });
+}
+
 function normalizeLocationCodes(location) {
   return typeof location === "string"
     ? location
@@ -78,6 +127,12 @@ function normalizePackage(item = {}) {
   );
   const networkNames = summarizeNetworks(item.locationNetworkList);
   const packageKind = inferPackageKind(item);
+  const descriptionEntries = normalizeDescriptionEntries(
+    item.description,
+    item.descriptionList,
+  );
+  const activeType = item.activeType ?? null;
+  const smsStatus = item.smsStatus ?? null;
 
   return {
     ...item,
@@ -87,13 +142,24 @@ function normalizePackage(item = {}) {
     price: item.price ?? null,
     currencyCode: item.currencyCode ?? null,
     volume: item.volume ?? null,
-    smsStatus: item.smsStatus ?? null,
+    smsStatus,
+    smsMode: SMS_MODE_BY_STATUS[Number(smsStatus)] ?? null,
+    hasDeviceSmsAllowance: hasDeviceSmsAllowance(descriptionEntries),
     dataType: item.dataType ?? null,
     duration: item.duration ?? null,
     durationUnit: item.durationUnit ?? null,
     location: item.location ?? null,
     favorite: item.favorite ?? false,
     speed: item.speed ?? null,
+    activeType,
+    activationPolicy: ACTIVATION_POLICY_BY_TYPE[Number(activeType)] ?? null,
+    unusedValidTime: item.unusedValidTime ?? null,
+    description: item.description ?? null,
+    descriptionList: asArray(item.descriptionList),
+    descriptionEntries,
+    descriptionText:
+      descriptionEntries.map(({ content }) => content).filter(Boolean).join("\n") ||
+      null,
     supportTopUpType: item.supportTopUpType ?? null,
     locationNetworkList: asArray(item.locationNetworkList),
     moneyScale: 10000,
