@@ -136,3 +136,23 @@ test("normalizePackageListResponse exposes a normalized data array", () => {
   assert.equal(response.data[0].priceAmount, 1);
   assert.deepEqual(response.data[1].countryCodes, ["jp", "kr"]);
 });
+
+test("Day Pass billing and extension support are independent", () => {
+  for (const [dataType, dataPolicy, billingModel] of [
+    [1, "total", "fixed"],
+    [2, "daily_speed_reduced", "daily"],
+    [3, "daily_cutoff", "daily"],
+    [4, "daily_unlimited", "daily"],
+    [5, null, null],
+  ]) {
+    const pkg = normalizePackage({ dataType, supportTopUpType: 1 });
+    assert.equal(pkg.billingModel, billingModel);
+    assert.equal(pkg.dataPolicy, dataPolicy);
+    assert.equal(pkg.isUnlimited, dataType === 4);
+    assert.equal(pkg.supportsTopUp, false);
+  }
+  const pass = normalizePackage({ dataType: "2", supportTopUpType: "3" });
+  assert.equal(pass.billingModel, "daily");
+  assert.equal(pass.supportsTopUp, true);
+  assert.equal(pass.requiresTopUpPeriod, true);
+});

@@ -120,7 +120,16 @@ function inferPackageKind(item, requestType) {
   return explicitType === "topup" || explicitType === "top-up" ? "topup" : "plan";
 }
 
+const DATA_POLICIES = {
+  1: "total",
+  2: "daily_speed_reduced",
+  3: "daily_cutoff",
+  4: "daily_unlimited",
+};
+
 function normalizePackage(item = {}, requestType) {
+  const dataPolicy = DATA_POLICIES[Number(item.dataType)] ?? null;
+  const topUpType = Number(item.supportTopUpType);
   const locationCodes = normalizeLocationCodes(item.location);
   const countryCodes = Array.from(
     new Set(locationCodes.map(normalizeCountryCode).filter(Boolean)),
@@ -146,6 +155,8 @@ function normalizePackage(item = {}, requestType) {
     smsMode: SMS_MODE_BY_STATUS[Number(smsStatus)] ?? null,
     hasDeviceSmsAllowance: hasDeviceSmsAllowance(descriptionEntries),
     dataType: item.dataType ?? null,
+    dataPolicy,
+    billingModel: dataPolicy === null ? null : dataPolicy === "total" ? "fixed" : "daily",
     duration: item.duration ?? null,
     durationUnit: item.durationUnit ?? null,
     location: item.location ?? null,
@@ -170,10 +181,9 @@ function normalizePackage(item = {}, requestType) {
     currency: item.currencyCode ?? null,
     volumeBytes: item.volume ?? null,
     volumeReadable: formatBytes(item.volume),
-    supportsTopUp:
-      item.supportTopUpType === 2 || item.supportTopUpType === 3,
-    requiresTopUpPeriod: item.supportTopUpType === 3,
-    isUnlimited: item.dataType === 4,
+    supportsTopUp: topUpType === 2 || topUpType === 3,
+    requiresTopUpPeriod: topUpType === 3,
+    isUnlimited: dataPolicy === "daily_unlimited",
     packageKind,
     isTopupPackage: packageKind === "topup",
     fupPolicy: cleanString(item.fupPolicy),

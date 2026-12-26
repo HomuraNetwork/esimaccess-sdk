@@ -269,6 +269,8 @@ declare namespace EsimAccessSDK {
     currency?: string | null;
     volumeBytes?: number | null;
     volumeReadable?: string | null;
+    billingModel: "fixed" | "daily" | null;
+    dataPolicy: "total" | "daily_speed_reduced" | "daily_cutoff" | "daily_unlimited" | null;
     supportsTopUp?: boolean;
     requiresTopUpPeriod?: boolean;
     isUnlimited?: boolean;

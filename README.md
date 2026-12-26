@@ -436,3 +436,5 @@ try {
 npm run lint
 npm test
 ```
+
+Normalized packages expose `billingModel` (fixed or daily) and `dataPolicy` (total, daily_speed_reduced, daily_cutoff or daily_unlimited). Unknown data types produce null for both fields. Use `supportsTopUp` and `requiresTopUpPeriod` independently of the data policy.
