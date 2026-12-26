@@ -188,7 +188,7 @@ test("convenience method overloads build official payloads", async () => {
         packageCode: "TOPUP1",
         transactionId: "TXN2",
         esimTranNo: "TRAN2",
-        periodNum: 3,
+        periodNum: "3",
       }),
     );
     assert.equal(
@@ -319,4 +319,27 @@ test("semantic and normalized helpers provide ergonomic sdk access", async () =>
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+test("Day Pass discovery and extension follow the API request types", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push([url.pathname, JSON.parse(options.body)]);
+    return createSuccessResponse({
+      packageList: [{ packageCode: "TOPUP_PASS", dataType: 2, supportTopUpType: 1 }],
+    });
+  });
+  const client = await new EsimAccess(createConfig()).initialize();
+  const filters = { type: "TOPUP", iccid: "card" };
+  const result = await client.listPackages(filters);
+  assert.equal(result.data[0].isTopupPackage, true);
+  assert.equal(result.data[0].supportsTopUp, false);
+  assert.equal(result.obj.packageList[0].type, undefined);
+  const request = { esimTranNo: "profile", transactionId: "tx", packageCode: "TOPUP_PASS", periodNum: 2 };
+  await client.topUp(request);
+  assert.deepEqual(calls, [
+    ["/api/v1/open/package/list", filters],
+    ["/api/v1/open/esim/topup", { ...request, periodNum: "2" }],
+  ]);
+  assert.equal(request.periodNum, 2);
 });

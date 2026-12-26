@@ -104,7 +104,8 @@ class EsimAccess {
     // Normalized helpers keep the original response fields while adding a
     // flattened `data` array and derived fields that are easier to consume.
     const response = await this.getAllDataPackages(...args);
-    return normalizePackageListResponse(response);
+    const type = isPlainObject(args[0]) ? args[0].type : args[1];
+    return normalizePackageListResponse(response, type);
   }
 
   async orderProfiles(packageInfoListOrPayload, options = {}) {
@@ -228,7 +229,11 @@ class EsimAccess {
           periodNum,
         });
 
-    return this.ordersService.topUp(payload);
+    return this.ordersService.topUp(
+      typeof payload.periodNum === "number"
+        ? { ...payload, periodNum: String(payload.periodNum) }
+        : payload,
+    );
   }
 
   async setWebhook(webhookOrPayload) {

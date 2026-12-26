@@ -78,6 +78,12 @@ declare namespace EsimAccessSDK {
   }
 
   export interface GetAllDataPackagesRequest extends PaginationRequest {
+    type?: string;
+    locationCode?: string;
+    packageCode?: string;
+    slug?: string;
+    iccid?: string;
+    dataType?: number | string;
     countryCode?: string;
     packageType?: string;
     validity?: number;
@@ -102,6 +108,9 @@ declare namespace EsimAccessSDK {
   export interface RevokeProfileRequest extends CommonIdentifierRequest {}
 
   export interface TopUpRequest extends CommonIdentifierRequest {
+    esimTranNo?: string;
+    transactionId?: string;
+    periodNum?: string | number;
     packageCode?: string;
     topUpPackageCode?: string;
     packageCodes?: string[];
@@ -361,9 +370,10 @@ declare namespace EsimAccessSDK {
 
   export function formatMoney(value?: number | null): number | null;
   export function formatBytes(bytes?: number | null): string | null;
-  export function normalizePackage(item?: DataPackage): NormalizedPackage;
+  export function normalizePackage(item?: DataPackage, requestType?: string): NormalizedPackage;
   export function normalizePackageListResponse(
     response?: ApiResponse,
+    requestType?: string,
   ): NormalizedListResponse<NormalizedPackage>;
   export function normalizeRegion(item?: Region): NormalizedRegion;
   export function normalizeRegionListResponse(
@@ -412,7 +422,7 @@ declare namespace EsimAccessSDK {
       packageCode?: string,
       slug?: string,
       iccid?: string,
-      dataType?: number,
+      dataType?: number | string,
     ): Promise<ApiResult<DataPackageListResult>>;
     getCountryPackages(
       countryCode: string,
@@ -498,7 +508,7 @@ declare namespace EsimAccessSDK {
       packageCode?: string,
       transactionId?: string,
       esimTranNo?: string,
-      periodNum?: number,
+      periodNum?: number | string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     setWebhook(
@@ -535,7 +545,7 @@ declare namespace EsimAccessSDK {
       packageCode?: string,
       slug?: string,
       iccid?: string,
-      dataType?: number,
+      dataType?: number | string,
     ): Promise<ApiResult<DataPackageListResult>>;
     static getCountryPackages(
       countryCode: string,
@@ -621,7 +631,7 @@ declare namespace EsimAccessSDK {
       packageCode?: string,
       transactionId?: string,
       esimTranNo?: string,
-      periodNum?: number,
+      periodNum?: number | string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
     static setWebhook(

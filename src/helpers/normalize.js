@@ -115,18 +115,18 @@ function summarizeNetworks(locationNetworkList) {
   return Array.from(new Set(operators));
 }
 
-function inferPackageKind(item) {
-  const explicitType = String(item.type || item.packageType || "").toLowerCase();
+function inferPackageKind(item, requestType) {
+  const explicitType = String(item.type || item.packageType || requestType || "").toLowerCase();
   return explicitType === "topup" || explicitType === "top-up" ? "topup" : "plan";
 }
 
-function normalizePackage(item = {}) {
+function normalizePackage(item = {}, requestType) {
   const locationCodes = normalizeLocationCodes(item.location);
   const countryCodes = Array.from(
     new Set(locationCodes.map(normalizeCountryCode).filter(Boolean)),
   );
   const networkNames = summarizeNetworks(item.locationNetworkList);
-  const packageKind = inferPackageKind(item);
+  const packageKind = inferPackageKind(item, requestType);
   const descriptionEntries = normalizeDescriptionEntries(
     item.description,
     item.descriptionList,
@@ -186,8 +186,8 @@ function normalizePackage(item = {}) {
   };
 }
 
-function normalizePackageListResponse(response = {}) {
-  const packageList = asArray(response?.obj?.packageList).map(normalizePackage);
+function normalizePackageListResponse(response = {}, requestType) {
+  const packageList = asArray(response?.obj?.packageList).map((item) => normalizePackage(item, requestType));
 
   return {
     ...response,

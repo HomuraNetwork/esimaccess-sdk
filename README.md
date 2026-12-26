@@ -263,6 +263,8 @@ const response = await client.topUp({
 });
 ```
 
+For Day Pass extensions, query `listPackages({ type: "TOPUP", iccid })` and use the compatible package for the same plan variant. Supply `periodNum` (1–365 days) to `topUp`. The SDK sends it as a string. Initial orders use an integer in `packageInfoList`.
+
 ### Set webhook
 
 String shortcut:
