@@ -8,6 +8,8 @@ class Config {
     this.timeoutMs = config.timeoutMs ?? 30000;
     this.defaultHeaders = { ...(config.defaultHeaders ?? {}) };
     this.rateLimitPerSecond = config.rateLimitPerSecond ?? 8;
+    this.checkReady = config.checkReady;
+    this.beforeRequest = config.beforeRequest;
 
     this.validate();
   }

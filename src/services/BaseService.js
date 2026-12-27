@@ -3,8 +3,8 @@ class BaseService {
     this.httpClient = httpClient;
   }
 
-  async post(path, payload) {
-    return this.httpClient.post(path, payload);
+  async post(path, payload, listKey) {
+    return this.httpClient.post(path, payload, listKey);
   }
 }
 

@@ -84,13 +84,7 @@ test("HttpClient sends auth headers and parses JSON response", async () => {
 
   global.fetch = async (url, options) => {
     calls.push({ url: String(url), options });
-    return {
-      ok: true,
-      status: 200,
-      async text() {
-        return JSON.stringify({ success: true, obj: { ok: true } });
-      },
-    };
+    return Response.json({ success: true, obj: { ok: true } });
   };
 
   try {
@@ -99,7 +93,7 @@ test("HttpClient sends auth headers and parses JSON response", async () => {
     const httpClient = new HttpClient(
       config,
       auth,
-      new RateLimiter(config.rateLimitPerSecond),
+      new RateLimiter(config),
     );
 
     const response = await httpClient.post("/api/v1/open/balance/query", "");
@@ -120,16 +114,8 @@ test("HttpClient sends auth headers and parses JSON response", async () => {
 test("HttpClient wraps API failures in EsimAccessError", async () => {
   const originalFetch = global.fetch;
 
-  global.fetch = async () => ({
-    ok: true,
-    status: 200,
-    async text() {
-      return JSON.stringify({
-        success: false,
-        errorCode: "200007",
-        errorMsg: "Insufficient account balance",
-      });
-    },
+  global.fetch = async () => Response.json({
+    success: false, errorCode: "200007", errorMsg: "Insufficient account balance",
   });
 
   try {
@@ -138,7 +124,7 @@ test("HttpClient wraps API failures in EsimAccessError", async () => {
     const httpClient = new HttpClient(
       config,
       auth,
-      new RateLimiter(config.rateLimitPerSecond),
+      new RateLimiter(config),
     );
 
     await assert.rejects(
@@ -146,7 +132,7 @@ test("HttpClient wraps API failures in EsimAccessError", async () => {
       (error) =>
         error instanceof EsimAccessError &&
         error.code === "200007" &&
-        /Insufficient account balance/.test(error.message),
+        /Insufficient account balance/.test(error.response.errorMsg),
     );
   } finally {
     global.fetch = originalFetch;

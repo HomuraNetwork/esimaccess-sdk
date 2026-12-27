@@ -7,80 +7,56 @@ class HttpClient {
     this.rateLimiter = rateLimiter;
   }
 
-  async post(path, body = {}) {
-    await this.rateLimiter.wait();
-
-    const requestContext = this.auth.createRequestContext(body);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs);
-
+  async post(path, body = {}, listKey) {
+    await this.rateLimiter.wait(this.config.checkReady);
+    const { requestId, headers, requestBody } = this.auth.createRequestContext(body);
+    const meta = { requestId };
+    const signal = AbortSignal.timeout(this.config.timeoutMs);
+    let payload;
+    let response;
+    this.config.beforeRequest?.();
     try {
-      const response = await fetch(new URL(path, this.config.baseUrl), {
+      response = await fetch(new URL(path, this.config.baseUrl), {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...this.config.defaultHeaders,
-          ...requestContext.headers,
-        },
-        body: requestContext.requestBody,
-        signal: controller.signal,
+        headers: { "Content-Type": "application/json", ...this.config.defaultHeaders, ...headers },
+        body: requestBody,
+        redirect: "error",
+        signal,
       });
-
-      const text = await response.text();
-      let payload = null;
-
-      if (text) {
-        try {
-          payload = JSON.parse(text);
-        } catch (error) {
-          throw new EsimAccessError("Failed to parse API response as JSON.", {
-            status: response.status,
-            details: { body: text },
-            cause: error,
-          });
-        }
-      }
-
-      if (!response.ok) {
-        throw new EsimAccessError(
-          `HTTP ${response.status} returned by eSIM Access API.`,
-          {
-            status: response.status,
-            response: payload,
-            details: { body: text },
-          },
-        );
-      }
-
-      if (payload && payload.success === false) {
-        throw new EsimAccessError(
-          payload.errorMsg ?? "eSIM Access API request failed.",
-          {
-            code: payload.errorCode ?? null,
-            status: response.status,
-            response: payload,
-          },
-        );
-      }
-
-      return payload;
+      meta.status = response.status;
+      meta.authType = response.headers.get("RT-AuthType");
+      payload = await response.json();
     } catch (error) {
-      if (error instanceof EsimAccessError) {
-        throw error;
+      if (signal.aborted || error.name === "TimeoutError") {
+        throw new EsimAccessError("Request timed out.", { ...meta, code: "ETIMEDOUT" });
       }
-
-      if (error.name === "AbortError") {
-        throw new EsimAccessError("Request timed out.", {
-          cause: error,
-        });
+      if (error instanceof SyntaxError) {
+        throw new EsimAccessError("Invalid API response.", { ...meta, code: "invalid_response" });
       }
-
       throw new EsimAccessError("Network request failed.", {
-        cause: error,
+        ...meta, code: error.cause?.code ?? "network_error",
       });
-    } finally {
-      clearTimeout(timeout);
     }
+
+    const failed = payload?.success === false || payload?.success === "false";
+    if (!response.ok || failed) {
+      const code = payload?.errorCode;
+      const summary = failed ? { success: false } : {};
+      // Provider messages can contain subscriber data. Keep them out of logs.
+      const reason = payload?.errorMsg || payload?.errorMessage;
+      if (typeof reason === "string") Object.defineProperty(summary, "errorMsg", { value: reason });
+      throw new EsimAccessError("eSIM Access API request failed.", {
+        ...meta, response: summary,
+        code: typeof code === "string" || typeof code === "number" ? code : null,
+      });
+    }
+    if ((payload?.success !== true && payload?.success !== "true") ||
+        (listKey && !Array.isArray(payload.obj?.[listKey]))) {
+      throw new EsimAccessError("Invalid API response.", { ...meta, code: "invalid_response" });
+    }
+    payload.success = true;
+    if (meta.authType) payload.authType = meta.authType;
+    return payload;
   }
 }
 

@@ -32,7 +32,7 @@ class EsimAccess {
   constructor(config) {
     this.config = new Config(config);
     this.auth = new Auth(this.config);
-    this.rateLimiter = new RateLimiter(this.config.rateLimitPerSecond);
+    this.rateLimiter = new RateLimiter(this.config);
     this.httpClient = new HttpClient(this.config, this.auth, this.rateLimiter);
     this.initialized = false;
   }

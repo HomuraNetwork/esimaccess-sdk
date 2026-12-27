@@ -6,7 +6,7 @@ class OrdersService extends BaseService {
   }
 
   async queryProfiles(payload) {
-    return this.post("/api/v1/open/esim/query", payload);
+    return this.post("/api/v1/open/esim/query", payload, "esimList");
   }
 
   async cancelProfile(payload) {

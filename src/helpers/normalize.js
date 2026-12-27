@@ -197,7 +197,7 @@ function normalizePackage(item = {}, requestType) {
 }
 
 function normalizePackageListResponse(response = {}, requestType) {
-  const packageList = asArray(response?.obj?.packageList).map((item) => normalizePackage(item, requestType));
+  const packageList = response.obj.packageList.map((item) => normalizePackage(item, requestType));
 
   return {
     ...response,
@@ -222,7 +222,7 @@ function normalizeRegion(item = {}) {
 }
 
 function normalizeRegionListResponse(response = {}) {
-  const regions = asArray(response?.obj?.locationList).map(normalizeRegion);
+  const regions = response.obj.locationList.map(normalizeRegion);
 
   return {
     ...response,
@@ -248,7 +248,7 @@ function normalizeProfile(item = {}) {
 }
 
 function normalizeProfileListResponse(response = {}) {
-  const esimList = asArray(response?.obj?.esimList).map(normalizeProfile);
+  const esimList = response.obj.esimList.map(normalizeProfile);
 
   return {
     ...response,
@@ -287,7 +287,7 @@ function normalizeUsage(item = {}) {
 }
 
 function normalizeUsageResponse(response = {}) {
-  const usageList = asArray(response?.obj?.esimUsageList).map(normalizeUsage);
+  const usageList = response.obj.esimUsageList.map(normalizeUsage);
 
   return {
     ...response,

@@ -12,16 +12,7 @@ function createConfig() {
 }
 
 function createSuccessResponse(body) {
-  return {
-    ok: true,
-    status: 200,
-    async text() {
-      return JSON.stringify({
-        success: true,
-        obj: body,
-      });
-    },
-  };
+  return Response.json({ success: true, obj: body });
 }
 
 test("EsimAccess requires initialize before use", async () => {
@@ -52,7 +43,7 @@ test("SDK methods call the documented endpoints", async () => {
 
   global.fetch = async (url, options) => {
     calls.push({ url: String(url), body: options.body });
-    return createSuccessResponse({ path: String(url) });
+    return createSuccessResponse({ packageList: [], esimList: [], esimUsageList: [], locationList: [] });
   };
 
   try {
@@ -127,7 +118,7 @@ test("convenience method overloads build official payloads", async () => {
 
   global.fetch = async (url, options) => {
     calls.push({ url: String(url), body: options.body });
-    return createSuccessResponse({ ok: true });
+    return createSuccessResponse({ packageList: [], esimList: [], esimUsageList: [], locationList: [] });
   };
 
   try {
@@ -342,4 +333,75 @@ test("Day Pass discovery and extension follow the API request types", async (t) 
     ["/api/v1/open/esim/topup", { ...request, periodNum: "2" }],
   ]);
   assert.equal(request.periodNum, 2);
+});
+
+test("empty lists are valid, malformed supplier responses are not", async (t) => {
+  let body;
+  t.mock.method(globalThis, "fetch", async () => new Response(body));
+  const client = await new EsimAccess(createConfig()).initialize();
+  for (body of ["", "null", "{}", '{"success":true,"obj":{}}', '{"success":true,"obj":{"packageList":{}}}']) {
+    await assert.rejects(client.listPackages(), { code: "invalid_response", status: 200 });
+  }
+  for (const request of [client.queryProfiles(), client.queryUsage(["profile"]), client.getSupportedRegions()]) {
+    await assert.rejects(request, { code: "invalid_response" });
+  }
+  body = '{"success":"true","obj":{"packageList":[]}}';
+  assert.deepEqual((await client.listPackages()).data, []);
+});
+
+test("errors preserve diagnostics without serializing response bodies", async (t) => {
+  const client = await new EsimAccess(createConfig()).initialize();
+  let response;
+  t.mock.method(globalThis, "fetch", async () => response);
+  for (response of [
+    new Response("<html>private</html>", { status: 502 }),
+    Response.json({ success: "false", errorCode: "101012", errorMessage: "private", obj: { token: "private" } }, { status: 403 }),
+  ]) {
+    await assert.rejects(client.queryBalance(), (error) => {
+      assert.equal(error.status, response.status);
+      assert.ok(error.requestId);
+      assert.doesNotMatch(JSON.stringify(error) + error.stack, /private/);
+      if (response.status === 403) {
+        assert.equal(error.code, "101012");
+        assert.equal(error.response.errorMsg, "private");
+        assert.equal(error.response.success, false);
+      } else assert.equal(error.code, "invalid_response");
+      return true;
+    });
+  }
+});
+
+test("timeouts never resend a write or follow redirects", async (t) => {
+  const client = await new EsimAccess(createConfig()).initialize();
+  const send = t.mock.method(globalThis, "fetch", async (_, options) => {
+    assert.equal(options.redirect, "error");
+    throw new DOMException("timeout", "TimeoutError");
+  });
+  await assert.rejects(client.revokeProfile("card"), { code: "ETIMEDOUT" });
+  assert.equal(send.mock.callCount(), 1);
+});
+
+test("clients share admission per account and a failed check prevents dispatch", async (t) => {
+  const events = [];
+  const stopped = new Error("stopped");
+  let resume;
+  const check = new Promise((resolve) => { resume = resolve; });
+  const first = await new EsimAccess({ ...createConfig(), checkReady: () => check }).initialize();
+  const second = await new EsimAccess({
+    ...createConfig(),
+    checkReady: async () => { events.push("check"); throw stopped; },
+    beforeRequest: () => events.push("dispatch"),
+  }).initialize();
+  t.mock.method(globalThis, "fetch", async () => {
+    events.push("sent");
+    return Response.json({ success: true }, { headers: { "RT-AuthType": "KEY_PAIR" } });
+  });
+  const pending = first.queryBalance();
+  const blocked = assert.rejects(second.queryBalance(), (error) => error === stopped);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(events, []);
+  resume();
+  assert.equal((await pending).authType, "KEY_PAIR");
+  await blocked;
+  assert.deepEqual(events, ["sent", "check"]);
 });
