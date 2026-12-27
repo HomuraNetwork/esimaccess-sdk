@@ -439,3 +439,24 @@ test("invalid requests never enter dispatch", async (t) => {
   ]) await assert.rejects(request(), { code: "invalid_parameter" });
   assert.equal(send.mock.callCount(), 0);
 });
+
+test("instance and static clients query webhook settings and Day Pass pricing rules", async (t) => {
+  const calls = [];
+  const rule = { discountRuleCode: "pass", rewardType: 20, periodRuleList: [{ minDays: 1, maxDays: 4, payRatio: 0.96, discountAmount: null }] };
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push([options.method, url.pathname, JSON.parse(options.body)]);
+    return createSuccessResponse({ list: [rule] });
+  });
+  const client = await EsimAccessStatic.init(createConfig());
+  t.after(() => { EsimAccessStatic.client = undefined; });
+  await client.queryWebhook();
+  assert.deepEqual((await client.getDayPassDiscountRules()).obj.list, [rule]);
+  await EsimAccessStatic.queryWebhook();
+  await EsimAccessStatic.getDayPassDiscountRules({ discountRuleCode: "pass" });
+  assert.deepEqual(calls, [
+    ["POST", "/api/v1/open/webhook/query", {}],
+    ["POST", "/api/v1/open/discountRule/list", {}],
+    ["POST", "/api/v1/open/webhook/query", {}],
+    ["POST", "/api/v1/open/discountRule/list", { discountRuleCode: "pass" }],
+  ]);
+});

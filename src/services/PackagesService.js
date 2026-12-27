@@ -2,6 +2,10 @@ const { requireParameter } = require("./validation");
 const BaseService = require("./BaseService");
 
 class PackagesService extends BaseService {
+  async getDayPassDiscountRules(filters = {}) {
+    return this.post("/api/v1/open/discountRule/list", filters, "list");
+  }
+
   async getAllDataPackages(filters = {}) {
     if (filters.dataType !== undefined) {
       requireParameter([1, 2, "1", "2"].includes(filters.dataType), "dataType must be 1 or 2.");

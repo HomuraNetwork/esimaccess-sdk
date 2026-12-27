@@ -59,6 +59,11 @@ class EsimAccess {
     }
   }
 
+  async getDayPassDiscountRules(filters = {}) {
+    this.ensureInitialized();
+    return this.packagesService.getDayPassDiscountRules(filters);
+  }
+
   async getAllDataPackages(
     locationCodeOrFilters = "",
     type = "BASE",
@@ -234,6 +239,11 @@ class EsimAccess {
         });
 
     return this.ordersService.topUp(payload);
+  }
+
+  async queryWebhook() {
+    this.ensureInitialized();
+    return this.webhookService.queryWebhook();
   }
 
   async setWebhook(webhookOrPayload) {

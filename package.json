@@ -1,11 +1,11 @@
 {
   "name": "esimaccess-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Unofficial Node.js SDK for the eSIM Access reseller API",
   "main": "index.js",
   "types": "src/EsimAccess.d.ts",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test && tsc --ignoreConfig --noEmit --strict --skipLibCheck false --target ES2022 --module nodenext type-tests/client.ts",
     "lint": "eslint ."
   },
   "repository": {
@@ -30,6 +30,7 @@
   "devDependencies": {
     "@eslint/js": "^9.25.1",
     "eslint": "^9.25.1",
-    "globals": "^16.0.0"
+    "globals": "^16.0.0",
+    "typescript": "^6.0.3"
   }
 }

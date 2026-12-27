@@ -16,6 +16,11 @@ class EsimAccessStatic {
     }
   }
 
+  static async getDayPassDiscountRules(filters = {}) {
+    this.ensureInitialized();
+    return this.client.getDayPassDiscountRules(filters);
+  }
+
   static async getAllDataPackages(
     locationCodeOrFilters = "",
     type = "BASE",
@@ -125,6 +130,11 @@ class EsimAccessStatic {
       esimTranNo,
       periodNum,
     );
+  }
+
+  static async queryWebhook() {
+    this.ensureInitialized();
+    return this.client.queryWebhook();
   }
 
   static async setWebhook(webhookOrPayload) {

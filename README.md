@@ -125,6 +125,17 @@ const client = new EsimAccess({
 });
 ```
 
+The limiter is shared by clients with the same API origin and access code in
+one Node process. Multiple processes must coordinate their own request volume.
+Requests are sent once, with redirects disabled. After waiting for admission,
+the SDK awaits an optional `checkReady()` callback, signs the payload and calls
+the synchronous `beforeRequest()` guard immediately before sending. Throwing
+from either guard prevents dispatch and propagates the original error.
+
+To request signature authentication explicitly, set `"RT-AuthType": "KEY_PAIR"`
+in `defaultHeaders`. When supplied by the server, the response header is exposed
+as `authType` on results and errors.
+
 ## Ergonomic Method Forms
 
 Most methods support two styles:
@@ -265,7 +276,23 @@ const response = await client.topUp({
 
 For Day Pass extensions, query `listPackages({ type: "TOPUP", iccid })` and use the compatible package for the same plan variant. Supply `periodNum` (1–365 days) to `topUp`. The SDK sends it as a string. Initial orders use an integer in `packageInfoList`.
 
-### Set webhook
+### Day Pass discount rules
+
+```javascript
+const rules = await client.getDayPassDiscountRules();
+const selected = await client.getDayPassDiscountRules({ discountRuleCode: "UNLIMITED_PLAN_DISC" });
+const tiers = selected.obj.list.map(rule => rule.periodRuleList);
+```
+
+Match the package's `discountRuleCode` to `obj.list`. Each rule has a
+`validPeriod` and day ranges with a fixed deduction (reward type 10) or a
+pay ratio (20). These are supplier terms. Retail pricing stays with your app.
+
+### Query and set webhook
+
+`await client.queryWebhook()` reads the current settings via POST
+`/api/v1/open/webhook/query`. It returns the supplier response unchanged
+apart from the standard SDK metadata. Both queries also work in static mode.
 
 String shortcut:
 
@@ -389,11 +416,27 @@ The SDK intentionally does not auto-route webhook business logic. In most system
 - Semantic helpers are additive convenience APIs; the raw methods remain the most stable match to vendor documentation.
 - Normalized fields are derived from the current public API and are meant to improve ergonomics, but your application should still retain raw identifiers like `orderNo`, `iccid`, and `esimTranNo`.
 
+## Request limits
+
+Orders require a transaction ID (up to 50 characters) and 1–30 profiles.
+Each item needs a slug or package code and a positive integer count. Profile
+queries default to page 1 with 50 results (pages 1–10000, sizes 5–500).
+Profile actions, top-ups and SMS require an ICCID or eSIM transaction number.
+SMS messages allow 500 characters. Usage queries accept 1–10 transaction numbers.
+
 ## Error Handling
+
+A timeout has code `ETIMEDOUT`. Reconcile uncertain writes before retrying.
+For explicit rejections, `error.response.success` is false. Both supplier
+message spellings are available through the non-enumerable
+`error.response?.errorMsg`. Treat this value as private. Errors omit raw
+bodies. Valid empty lists still produce an empty array.
 
 The SDK throws `EsimAccessError` for:
 
 - config validation failures
+- invalid request parameters (`invalid_parameter`, before dispatch)
+- invalid JSON, missing success or missing list fields (`invalid_response`)
 - timeout errors
 - network errors
 - non-2xx HTTP responses
@@ -415,7 +458,7 @@ try {
     console.error(error.message);
     console.error(error.code);
     console.error(error.status);
-    console.error(error.response);
+    console.error(error.requestId);
   } else {
     console.error(error);
   }

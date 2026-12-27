@@ -18,6 +18,8 @@ declare namespace EsimAccessSDK {
     timeoutMs?: number;
     defaultHeaders?: Record<string, string>;
     rateLimitPerSecond?: number;
+    checkReady?: () => void | Promise<void>;
+    beforeRequest?: () => void;
   }
 
   export type Config = EsimAccessConfig;
@@ -41,6 +43,8 @@ declare namespace EsimAccessSDK {
   export interface EsimAccessErrorOptions {
     code?: string | number | null;
     status?: number | null;
+    requestId?: string | null;
+    authType?: string | null;
     details?: LooseObject | null;
     response?: ApiResponse | null;
     cause?: unknown;
@@ -50,98 +54,77 @@ declare namespace EsimAccessSDK {
     success?: boolean;
     errorCode?: string | number | null;
     errorMsg?: string | null;
+    errorMessage?: string | null;
+    authType?: string;
     obj?: T;
   }
 
   export interface ApiSuccessResponse<T = LooseObject> extends ApiResponse<T> {
-    success?: true;
+    success: true;
   }
 
   export interface ApiErrorResponse<T = LooseObject> extends ApiResponse<T> {
     success: false;
   }
 
-  export type ApiResult<T = LooseObject> = ApiResponse<T> | null;
+  export type ApiResult<T = LooseObject> = ApiSuccessResponse<T>;
 
-  export interface PaginationRequest extends LooseObject {
-    pageNum?: number;
-    pageSize?: number;
+  export type ListResult<T> = ApiResult<T> & { obj: T };
+
+  export interface PaginationRequest {
+    pageNum: number;
+    pageSize: number;
   }
 
-  export interface CommonIdentifierRequest extends LooseObject {
-    orderNo?: string;
-    iccid?: string;
-    imsi?: string;
-    eid?: string;
-    msisdn?: string;
-    phoneNumber?: string;
-  }
+  export type CommonIdentifierRequest =
+    | { iccid: string; esimTranNo?: string }
+    | { esimTranNo: string; iccid?: string };
 
-  export interface GetAllDataPackagesRequest extends PaginationRequest {
-    type?: string;
+  export interface GetAllDataPackagesRequest {
+    type?: "BASE" | "TOPUP";
     locationCode?: string;
     packageCode?: string;
     slug?: string;
     iccid?: string;
-    dataType?: number | string;
-    countryCode?: string;
-    packageType?: string;
-    validity?: number;
+    dataType?: 1 | 2 | "1" | "2";
   }
 
-  export interface OrderProfilesRequest extends CommonIdentifierRequest {
-    packageCode?: string;
-    packageCodes?: string[];
-    transactionId?: string;
+  export type PackageInfo = { count: number; periodNum?: number; price?: number } &
+    ({ packageCode: string; slug?: string } | { slug: string; packageCode?: string });
+
+  export interface OrderProfilesOptions {
+    transactionId: string;
     amount?: number;
-    packageInfoList?: LooseObject[];
   }
 
-  export interface QueryProfilesRequest extends CommonIdentifierRequest {}
-
-  export interface CancelProfileRequest extends CommonIdentifierRequest {}
-
-  export interface SuspendProfileRequest extends CommonIdentifierRequest {}
-
-  export interface UnsuspendProfileRequest extends CommonIdentifierRequest {}
-
-  export interface RevokeProfileRequest extends CommonIdentifierRequest {}
-
-  export interface TopUpRequest extends CommonIdentifierRequest {
-    esimTranNo?: string;
-    transactionId?: string;
-    periodNum?: string | number;
-    packageCode?: string;
-    topUpPackageCode?: string;
-    packageCodes?: string[];
+  export interface OrderProfilesRequest extends OrderProfilesOptions {
+    packageInfoList: PackageInfo[];
   }
 
-  export interface SetWebhookRequest extends LooseObject {
-    webhook?: string;
-    callbackUrl?: string;
-    url?: string;
-  }
-
-  export type WebhookInput = string | SetWebhookRequest;
-
-  export interface SendSmsRequest extends CommonIdentifierRequest {
-    content?: string;
-    message?: string;
-    to?: string;
-  }
-
-  export interface QueryUsageRequest extends CommonIdentifierRequest {
+  export interface QueryProfilesRequest {
+    orderNo?: string;
+    iccid?: string;
     startTime?: string;
     endTime?: string;
-    pageNum?: number;
-    pageSize?: number;
-    esimTranNoList?: string[];
+    pager?: PaginationRequest;
   }
 
-  export interface OrderProfilesOptions extends LooseObject {
-    transactionId?: string;
-    amount?: number;
-  }
+  export type CancelProfileRequest = CommonIdentifierRequest;
+  export type SuspendProfileRequest = CommonIdentifierRequest;
+  export type UnsuspendProfileRequest = CommonIdentifierRequest;
+  export type RevokeProfileRequest = CommonIdentifierRequest;
+
+  export type TopUpRequest = CommonIdentifierRequest & {
+    transactionId: string;
+    packageCode: string;
+    periodNum?: string | number;
+    amount?: string;
+  };
+
+  export interface SetWebhookRequest { webhook: string }
+  export type WebhookInput = string | SetWebhookRequest;
+  export type SendSmsRequest = CommonIdentifierRequest & { message: string };
+  export interface QueryUsageRequest { esimTranNoList: string[] }
 
   export interface PackageDescription extends LooseObject {
     title?: string | null;
@@ -160,7 +143,7 @@ declare namespace EsimAccessSDK {
     packageCode?: string | null;
     slug?: string | null;
     name?: string | null;
-    packageName?: string | null;
+    discountRuleCode?: string | null;
     countryCode?: string | null;
     countryName?: string | null;
     validity?: number | null;
@@ -188,19 +171,44 @@ declare namespace EsimAccessSDK {
   }
 
   export interface DataPackageListResult extends LooseObject {
-    list?: DataPackage[];
-    total?: number;
-    pageNum?: number;
-    pageSize?: number;
+    packageList: DataPackage[];
   }
 
-  export interface ProfileOperationResult extends LooseObject {
+  export interface DayPassDiscountRule {
+    discountRuleCode: string;
+    validPeriod: { startTime: string; endTime: string };
+    rewardType: 10 | 20;
+    periodRuleList: Array<{
+      minDays: number;
+      maxDays: number;
+      payRatio: number | null;
+      discountAmount: number | null;
+    }>;
+  }
+
+  export interface OrderResult extends LooseObject {
     orderNo?: string;
+    transactionId?: string;
+  }
+
+  export interface ProfileOperationResult extends OrderResult {
     iccid?: string;
+    esimTranNo?: string;
     imsi?: string;
     eid?: string;
     msisdn?: string;
-    status?: string;
+    esimStatus?: string;
+    smdpStatus?: string;
+    expiredTime?: string;
+    orderUsage?: number;
+    totalVolume?: number;
+    totalDuration?: number;
+    packageList?: DataPackage[];
+  }
+
+  export interface ProfileListResult extends LooseObject {
+    esimList: ProfileOperationResult[];
+    pager?: PaginationRequest & { total: number };
   }
 
   export interface BalanceResult extends LooseObject {
@@ -222,24 +230,25 @@ declare namespace EsimAccessSDK {
   }
 
   export interface UsageResult extends LooseObject {
-    iccid?: string;
-    imsi?: string;
-    usedData?: number | string;
-    totalData?: number | string;
-    remainingData?: number | string;
-    unit?: string;
+    esimTranNo?: string | null;
+    dataUsage?: number | null;
+    totalData?: number | null;
+    lastUpdateTime?: string | null;
+  }
+
+  export interface UsageListResult extends LooseObject {
+    esimUsageList: UsageResult[];
   }
 
   export interface Region extends LooseObject {
-    regionCode?: string;
-    regionName?: string;
-    countryCode?: string;
-    countryName?: string;
+    code?: string | null;
+    name?: string | null;
+    type?: number | null;
+    subLocationList?: Region[] | null;
   }
 
   export interface RegionListResult extends LooseObject {
-    list?: Region[];
-    total?: number;
+    locationList: Region[];
   }
 
   export interface NormalizedPackage extends DataPackage {
@@ -288,7 +297,7 @@ declare namespace EsimAccessSDK {
     code?: string | null;
     name?: string | null;
     type?: number | null;
-    subLocationList: LooseObject[];
+    subLocationList: Region[];
     isMultiCountry?: boolean;
     isSingleCountry?: boolean;
     isSpecialCode?: boolean;
@@ -306,10 +315,6 @@ declare namespace EsimAccessSDK {
   }
 
   export interface NormalizedUsage extends UsageResult {
-    esimTranNo?: string | null;
-    totalData?: number | string | null;
-    dataUsage?: number | string | null;
-    lastUpdateTime?: string | null;
     remainingData?: number | null;
     totalDataReadable?: string | null;
     dataUsageReadable?: string | null;
@@ -317,7 +322,8 @@ declare namespace EsimAccessSDK {
     usageRatio?: number | null;
   }
 
-  export interface NormalizedListResponse<T> extends ApiResponse {
+  export interface NormalizedListResponse<T, R = LooseObject> extends ApiResponse<R> {
+    obj: R;
     data: T[];
     count: number;
   }
@@ -374,21 +380,21 @@ declare namespace EsimAccessSDK {
   export function formatBytes(bytes?: number | null): string | null;
   export function normalizePackage(item?: DataPackage, requestType?: string): NormalizedPackage;
   export function normalizePackageListResponse(
-    response?: ApiResponse,
+    response: ApiResponse<DataPackageListResult> & { obj: DataPackageListResult },
     requestType?: string,
-  ): NormalizedListResponse<NormalizedPackage>;
+  ): NormalizedListResponse<NormalizedPackage, DataPackageListResult>;
   export function normalizeRegion(item?: Region): NormalizedRegion;
   export function normalizeRegionListResponse(
-    response?: ApiResponse,
-  ): NormalizedListResponse<NormalizedRegion>;
+    response: ApiResponse<RegionListResult> & { obj: RegionListResult },
+  ): NormalizedListResponse<NormalizedRegion, RegionListResult>;
   export function normalizeProfile(item?: LooseObject): NormalizedProfile;
   export function normalizeProfileListResponse(
-    response?: ApiResponse,
-  ): NormalizedListResponse<NormalizedProfile>;
+    response: ApiResponse<ProfileListResult> & { obj: ProfileListResult },
+  ): NormalizedListResponse<NormalizedProfile, ProfileListResult>;
   export function normalizeUsage(item?: UsageResult): NormalizedUsage;
   export function normalizeUsageResponse(
-    response?: ApiResponse,
-  ): NormalizedListResponse<NormalizedUsage>;
+    response: ApiResponse<UsageListResult> & { obj: UsageListResult },
+  ): NormalizedListResponse<NormalizedUsage, UsageListResult>;
   export function normalizeBalanceResponse(
     response?: ApiResponse,
   ): ApiResponse & {
@@ -399,6 +405,8 @@ declare namespace EsimAccessSDK {
   export class EsimAccessError extends Error {
     code: string | number | null;
     status: number | null;
+    requestId: string | null;
+    authType: string | null;
     details: LooseObject | null;
     response: ApiResponse | null;
     cause?: unknown;
@@ -417,7 +425,7 @@ declare namespace EsimAccessSDK {
 
     getAllDataPackages(
       filters?: GetAllDataPackagesRequest,
-    ): Promise<ApiResult<DataPackageListResult>>;
+    ): Promise<ListResult<DataPackageListResult>>;
     getAllDataPackages(
       locationCode?: string,
       type?: string,
@@ -425,55 +433,55 @@ declare namespace EsimAccessSDK {
       slug?: string,
       iccid?: string,
       dataType?: number | string,
-    ): Promise<ApiResult<DataPackageListResult>>;
+    ): Promise<ListResult<DataPackageListResult>>;
     getCountryPackages(
       countryCode: string,
-    ): Promise<ApiResult<DataPackageListResult>>;
+    ): Promise<ListResult<DataPackageListResult>>;
     getTopupPackagesByIccid(
       iccid: string,
-    ): Promise<ApiResult<DataPackageListResult>>;
+    ): Promise<ListResult<DataPackageListResult>>;
     getTopupPackagesByPackageCode(
       packageCode: string,
-    ): Promise<ApiResult<DataPackageListResult>>;
+    ): Promise<ListResult<DataPackageListResult>>;
     getTopupPackagesBySlug(
       slug: string,
-    ): Promise<ApiResult<DataPackageListResult>>;
+    ): Promise<ListResult<DataPackageListResult>>;
     listPackages(
       ...args: unknown[]
-    ): Promise<NormalizedListResponse<NormalizedPackage>>;
+    ): Promise<NormalizedListResponse<NormalizedPackage, DataPackageListResult>>;
 
     orderProfiles(
       payload: OrderProfilesRequest,
-    ): Promise<ApiResult<ProfileOperationResult>>;
+    ): Promise<ApiResult<OrderResult>>;
     orderProfiles(
-      packageInfoList: LooseObject[],
-      options?: OrderProfilesOptions,
-    ): Promise<ApiResult<ProfileOperationResult>>;
+      packageInfoList: PackageInfo[],
+      options: OrderProfilesOptions,
+    ): Promise<ApiResult<OrderResult>>;
 
     queryProfiles(
       payload: QueryProfilesRequest,
-    ): Promise<ApiResult<ProfileOperationResult>>;
+    ): Promise<ListResult<ProfileListResult>>;
     queryProfiles(
       orderNo?: string,
       iccid?: string,
       pageNum?: number,
       pageSize?: number,
-    ): Promise<ApiResult<ProfileOperationResult>>;
+    ): Promise<ListResult<ProfileListResult>>;
     getOrder(
       orderNo: string,
       iccid?: string,
       pageNum?: number,
       pageSize?: number,
-    ): Promise<ApiResult<ProfileOperationResult>>;
+    ): Promise<ListResult<ProfileListResult>>;
     listProfiles(
       ...args: unknown[]
-    ): Promise<NormalizedListResponse<NormalizedProfile>>;
+    ): Promise<NormalizedListResponse<NormalizedProfile, ProfileListResult>>;
 
     cancelProfile(
       payload: CancelProfileRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
     cancelProfile(
-      iccid?: string,
+      iccid: string,
       esimTranNo?: string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
@@ -481,7 +489,7 @@ declare namespace EsimAccessSDK {
       payload: SuspendProfileRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
     suspendProfile(
-      iccid?: string,
+      iccid: string,
       esimTranNo?: string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
@@ -489,7 +497,7 @@ declare namespace EsimAccessSDK {
       payload: UnsuspendProfileRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
     unsuspendProfile(
-      iccid?: string,
+      iccid: string,
       esimTranNo?: string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
@@ -497,7 +505,7 @@ declare namespace EsimAccessSDK {
       payload: RevokeProfileRequest,
     ): Promise<ApiResult<ProfileOperationResult>>;
     revokeProfile(
-      iccid?: string,
+      iccid: string,
       esimTranNo?: string,
     ): Promise<ApiResult<ProfileOperationResult>>;
 
@@ -506,12 +514,15 @@ declare namespace EsimAccessSDK {
 
     topUp(payload: TopUpRequest): Promise<ApiResult<ProfileOperationResult>>;
     topUp(
-      iccid?: string,
-      packageCode?: string,
-      transactionId?: string,
+      iccid: string,
+      packageCode: string,
+      transactionId: string,
       esimTranNo?: string,
       periodNum?: number | string,
     ): Promise<ApiResult<ProfileOperationResult>>;
+
+    queryWebhook(): Promise<ApiResult<WebhookResult>>;
+    getDayPassDiscountRules(filters?: { discountRuleCode?: string }): Promise<ListResult<{ list: DayPassDiscountRule[] }>>;
 
     setWebhook(
       webhookOrPayload: WebhookInput,
@@ -519,141 +530,23 @@ declare namespace EsimAccessSDK {
 
     sendSms(payload: SendSmsRequest): Promise<ApiResult<SmsResult>>;
     sendSms(
-      esimTranNo?: string,
-      message?: string,
+      esimTranNo: string,
+      message: string,
       iccid?: string,
     ): Promise<ApiResult<SmsResult>>;
 
-    queryUsage(payload: QueryUsageRequest): Promise<ApiResult<UsageResult>>;
-    queryUsage(esimTranNoList: string[]): Promise<ApiResult<UsageResult>>;
-    listUsage(...args: unknown[]): Promise<NormalizedListResponse<NormalizedUsage>>;
+    queryUsage(payload: QueryUsageRequest): Promise<ListResult<UsageListResult>>;
+    queryUsage(esimTranNoList: string[]): Promise<ListResult<UsageListResult>>;
+    listUsage(...args: unknown[]): Promise<NormalizedListResponse<NormalizedUsage, UsageListResult>>;
 
-    getSupportedRegions(): Promise<ApiResult<RegionListResult>>;
-    listSupportedRegions(): Promise<NormalizedListResponse<NormalizedRegion>>;
+    getSupportedRegions(): Promise<ListResult<RegionListResult>>;
+    listSupportedRegions(): Promise<NormalizedListResponse<NormalizedRegion, RegionListResult>>;
   }
 
-  export class EsimAccessStatic {
-    static client?: EsimAccess;
-
-    static init(config: EsimAccessConfig): Promise<EsimAccess>;
-    static ensureInitialized(): void;
-
-    static getAllDataPackages(
-      filters?: GetAllDataPackagesRequest,
-    ): Promise<ApiResult<DataPackageListResult>>;
-    static getAllDataPackages(
-      locationCode?: string,
-      type?: string,
-      packageCode?: string,
-      slug?: string,
-      iccid?: string,
-      dataType?: number | string,
-    ): Promise<ApiResult<DataPackageListResult>>;
-    static getCountryPackages(
-      countryCode: string,
-    ): Promise<ApiResult<DataPackageListResult>>;
-    static getTopupPackagesByIccid(
-      iccid: string,
-    ): Promise<ApiResult<DataPackageListResult>>;
-    static getTopupPackagesByPackageCode(
-      packageCode: string,
-    ): Promise<ApiResult<DataPackageListResult>>;
-    static getTopupPackagesBySlug(
-      slug: string,
-    ): Promise<ApiResult<DataPackageListResult>>;
-    static listPackages(
-      ...args: unknown[]
-    ): Promise<NormalizedListResponse<NormalizedPackage>>;
-
-    static orderProfiles(
-      payload: OrderProfilesRequest,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-    static orderProfiles(
-      packageInfoList: LooseObject[],
-      options?: OrderProfilesOptions,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-
-    static queryProfiles(
-      payload: QueryProfilesRequest,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-    static queryProfiles(
-      orderNo?: string,
-      iccid?: string,
-      pageNum?: number,
-      pageSize?: number,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-    static getOrder(
-      orderNo: string,
-      iccid?: string,
-      pageNum?: number,
-      pageSize?: number,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-    static listProfiles(
-      ...args: unknown[]
-    ): Promise<NormalizedListResponse<NormalizedProfile>>;
-
-    static cancelProfile(
-      payload: CancelProfileRequest,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-    static cancelProfile(
-      iccid?: string,
-      esimTranNo?: string,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-
-    static suspendProfile(
-      payload: SuspendProfileRequest,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-    static suspendProfile(
-      iccid?: string,
-      esimTranNo?: string,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-
-    static unsuspendProfile(
-      payload: UnsuspendProfileRequest,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-    static unsuspendProfile(
-      iccid?: string,
-      esimTranNo?: string,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-
-    static revokeProfile(
-      payload: RevokeProfileRequest,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-    static revokeProfile(
-      iccid?: string,
-      esimTranNo?: string,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-
-    static queryBalance(): Promise<ApiResult<BalanceResult>>;
-    static getBalanceValue(): Promise<number | string | null>;
-
-    static topUp(payload: TopUpRequest): Promise<ApiResult<ProfileOperationResult>>;
-    static topUp(
-      iccid?: string,
-      packageCode?: string,
-      transactionId?: string,
-      esimTranNo?: string,
-      periodNum?: number | string,
-    ): Promise<ApiResult<ProfileOperationResult>>;
-
-    static setWebhook(
-      webhookOrPayload: WebhookInput,
-    ): Promise<ApiResult<WebhookResult>>;
-
-    static sendSms(payload: SendSmsRequest): Promise<ApiResult<SmsResult>>;
-    static sendSms(
-      esimTranNo?: string,
-      message?: string,
-      iccid?: string,
-    ): Promise<ApiResult<SmsResult>>;
-
-    static queryUsage(payload: QueryUsageRequest): Promise<ApiResult<UsageResult>>;
-    static queryUsage(esimTranNoList: string[]): Promise<ApiResult<UsageResult>>;
-    static listUsage(...args: unknown[]): Promise<NormalizedListResponse<NormalizedUsage>>;
-
-    static getSupportedRegions(): Promise<ApiResult<RegionListResult>>;
-    static listSupportedRegions(): Promise<NormalizedListResponse<NormalizedRegion>>;
-  }
+  export const EsimAccessStatic: Omit<EsimAccess, "config" | "initialized" | "initialize"> & {
+    client?: EsimAccess;
+    init(config: EsimAccessConfig): Promise<EsimAccess>;
+  };
 }
 
 export = EsimAccessSDK;

@@ -2,6 +2,10 @@ const EsimAccessError = require("../errors/EsimAccessError");
 const BaseService = require("./BaseService");
 
 class WebhookService extends BaseService {
+  async queryWebhook() {
+    return this.post("/api/v1/open/webhook/query", {});
+  }
+
   async setWebhook(webhookOrPayload) {
     const payload =
       typeof webhookOrPayload === "string"
