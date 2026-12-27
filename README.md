@@ -9,7 +9,7 @@ all 15 REST endpoints below. This unofficial SDK has no runtime dependencies.
 Use Node.js 18 or newer. To install the reviewed 0.2.0 code from GitHub, run
 
 ```sh
-npm install github:HomuraNetwork/esimaccess-sdk#ddb004b
+npm install github:HomuraNetwork/esimaccess-sdk#e90142c
 ```
 
 Set `ESIMACCESS_ACCESS_CODE` and `ESIMACCESS_SECRET_KEY` in your server
