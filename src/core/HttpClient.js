@@ -50,6 +50,10 @@ class HttpClient {
         code: typeof code === "string" || typeof code === "number" ? code : null,
       });
     }
+    if (listKey === "packageList" && body.type === "TOPUP" &&
+        (payload?.obj === null || payload?.obj?.packageList === null)) {
+      payload.obj = { ...payload.obj, packageList: [] };
+    }
     if ((payload?.success !== true && payload?.success !== "true") ||
         (listKey && !Array.isArray(payload.obj?.[listKey]))) {
       throw new EsimAccessError("Invalid API response.", { ...meta, code: "invalid_response" });

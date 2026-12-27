@@ -79,6 +79,8 @@ Normalized items include `priceRaw`, `priceAmount`, `volumeReadable`,
 | 2 | 3 | daily_cutoff |
 | 2 | 4 | daily_unlimited |
 
+Successful TOPUP queries with a null `obj` or `packageList` return an empty package list. BASE queries reject these responses.
+
 Read `supportTopUpType` on the **base plan** independently of the data policy.
 Values 2 and 3 enable `supportsTopUp`. Value 3 also sets
 `requiresTopUpPeriod`. A product returned by a TOPUP query can itself have

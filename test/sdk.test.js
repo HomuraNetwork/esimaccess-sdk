@@ -335,6 +335,22 @@ test("Day Pass discovery and extension follow the API request types", async (t) 
   assert.equal(request.periodNum, 2);
 });
 
+test("null top-up lists mean no offers, without masking catalog or API failures", async (t) => {
+  let body;
+  t.mock.method(globalThis, "fetch", async () => Response.json(body));
+  const client = await new EsimAccess(createConfig()).initialize();
+  for (const obj of [null, { packageList: null }]) {
+    body = { success: true, obj };
+    assert.deepEqual((await client.getTopupPackagesByIccid("ICCID1")).obj.packageList, []);
+    assert.deepEqual((await client.listPackages({ type: "TOPUP" })).data, []);
+    await assert.rejects(client.listPackages({ type: "BASE" }), { code: "invalid_response" });
+  }
+  body = { success: true, obj: {} };
+  await assert.rejects(client.getTopupPackagesByIccid("ICCID1"), { code: "invalid_response" });
+  body = { success: false, obj: null, errorCode: "failed" };
+  await assert.rejects(client.getTopupPackagesByIccid("ICCID1"), { code: "failed" });
+});
+
 test("empty lists are valid, malformed supplier responses are not", async (t) => {
   let body;
   t.mock.method(globalThis, "fetch", async () => new Response(body));
