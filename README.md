@@ -1,483 +1,271 @@
-> [!WARNING]
-> This SDK was written by Codex and has not been independently tested.
-
 # esimaccess-sdk
 
-Unofficial Node.js SDK for the [eSIM Access reseller API](https://docs.esimaccess.com/).
+A server-side Node.js client for the [eSIM Access reseller API](https://docs.esimaccess.com/).
+It signs requests, spaces them out and provides TypeScript declarations for
+all 15 REST endpoints below. This unofficial SDK has no runtime dependencies.
 
-This project is not affiliated with or endorsed by eSIM Access. It was built to provide a more ergonomic Node.js developer experience on top of the public reseller API.
+## Install and read your balance
 
-This SDK was inspired by the package shape and usability of `airalo-nodejs-sdk`, but it is an independent implementation for eSIM Access and follows the eSIM Access API and authentication model.
+Use Node.js 18 or newer. To install the reviewed 0.2.0 code from GitHub, run
 
-## What It Adds
-
-Compared with hand-written signed `fetch` or `curl` calls, the SDK gives you:
-
-- automatic `RT-AccessCode`, `RT-RequestID`, `RT-Timestamp`, `RT-Signature`
-- a built-in `8 req/s` rate limiter by default
-- instance mode and static mode APIs
-- convenience overloads for common operations
-- consistent `EsimAccessError` errors
-- lightweight webhook parsing helpers
-- normalized list helpers and semantic convenience methods
-
-Package normalization keeps the supplier fields intact and adds convenience
-fields alongside them. In particular, `activeType` is preserved while
-`activationPolicy` exposes its known meaning, and `descriptionList` is preserved
-while `descriptionEntries` and `descriptionText` provide safe structured and
-plain-text forms. Conflicting supplier data is not silently overwritten: for
-example, `smsStatus`/`smsMode` remain authoritative API values while
-`hasDeviceSmsAllowance` separately reports an explicit SMS or MMS allowance in
-the package description.
-
-## Design Goals
-
-This SDK tries to balance two different use cases:
-
-- staying close to the official eSIM Access API so vendor docs still map cleanly
-- feeling like a real Node.js SDK instead of a signed `curl` wrapper
-
-That is why most methods expose both:
-
-- raw payload support for full wire-level control
-- convenience overloads and normalized helpers for day-to-day application code
-
-## Requirements
-
-- Node.js `>=18`
-
-## Installation
-
-```bash
-npm install esimaccess-sdk
+```sh
+npm install github:HomuraNetwork/esimaccess-sdk#ddb004b
 ```
 
-## Authentication
+Set `ESIMACCESS_ACCESS_CODE` and `ESIMACCESS_SECRET_KEY` in your server
+environment. Keep both out of browser bundles and logs. Save this read-only
+example as `balance.cjs` and run `node balance.cjs`.
 
-eSIM Access requests use `AccessCode` and `SecretKey` together.
-
-For every request the SDK creates these headers automatically:
-
-- `RT-AccessCode`
-- `RT-RequestID`
-- `RT-Timestamp`
-- `RT-Signature`
-
-Signature formula:
-
-```text
-signData = timestamp + requestId + accessCode + requestBody
-signature = HMACSHA256(signData, secretKey).toLowerCase()
-```
-
-## Initialization
-
-### Instance usage
-
-```javascript
-const { EsimAccess } = require("esimaccess-sdk");
+```js
+const { EsimAccess, EsimAccessError, formatMoney } = require("esimaccess-sdk");
 
 async function main() {
-  const client = new EsimAccess({
-    accessCode: "<YOUR_ACCESS_CODE>",
-    secretKey: "<YOUR_SECRET_KEY>",
-  });
+  const client = await new EsimAccess({
+    accessCode: process.env.ESIMACCESS_ACCESS_CODE,
+    secretKey: process.env.ESIMACCESS_SECRET_KEY,
+  }).initialize();
 
-  await client.initialize();
-
-  const balance = await client.queryBalance();
-  console.log(balance);
+  const raw = await client.getBalanceValue();
+  if (typeof raw !== "number") throw new Error("Missing balance");
+  console.log("USD", formatMoney(raw));
 }
 
-main().catch(console.error);
-```
-
-### Static usage
-
-```javascript
-const { EsimAccessStatic } = require("esimaccess-sdk");
-
-async function main() {
-  await EsimAccessStatic.init({
-    accessCode: "<YOUR_ACCESS_CODE>",
-    secretKey: "<YOUR_SECRET_KEY>",
-  });
-
-  const balance = await EsimAccessStatic.queryBalance();
-  console.log(balance);
-}
-
-main().catch(console.error);
-```
-
-## Configuration
-
-```javascript
-const client = new EsimAccess({
-  accessCode: "<YOUR_ACCESS_CODE>",
-  secretKey: "<YOUR_SECRET_KEY>",
-  baseUrl: "https://api.esimaccess.com",
-  timeoutMs: 30000,
-  rateLimitPerSecond: 8,
-  defaultHeaders: {
-    "X-Custom-Header": "value",
-  },
-});
-```
-
-The limiter is shared by clients with the same API origin and access code in
-one Node process. Multiple processes must coordinate their own request volume.
-Requests are sent once, with redirects disabled. After waiting for admission,
-the SDK awaits an optional `checkReady()` callback, signs the payload and calls
-the synchronous `beforeRequest()` guard immediately before sending. Throwing
-from either guard prevents dispatch and propagates the original error.
-
-To request signature authentication explicitly, set `"RT-AuthType": "KEY_PAIR"`
-in `defaultHeaders`. When supplied by the server, the response header is exposed
-as `authType` on results and errors.
-
-## Ergonomic Method Forms
-
-Most methods support two styles:
-
-- convenience arguments for common use
-- raw object payloads for full API control
-
-### Get packages
-
-Convenience form:
-
-```javascript
-const packages = await client.getAllDataPackages("US");
-const topups = await client.getAllDataPackages("US", "TOPUP", "PKG1");
-```
-
-Raw payload form:
-
-```javascript
-const packages = await client.getAllDataPackages({
-  locationCode: "US",
-  type: "TOPUP",
-  packageCode: "PKG1",
-  slug: "",
-  iccid: "",
-});
-```
-
-### Order profiles
-
-Convenience form:
-
-```javascript
-const response = await client.orderProfiles(
-  [
-    {
-      packageCode: "7aa948d363",
-      count: 1,
-      price: 15000,
-    },
-  ],
-  {
-    transactionId: "your_txn_id",
-    amount: 15000,
-  },
-);
-```
-
-Raw payload form:
-
-```javascript
-const response = await client.orderProfiles({
-  transactionId: "your_txn_id",
-  amount: 15000,
-  packageInfoList: [
-    {
-      packageCode: "7aa948d363",
-      count: 1,
-      price: 15000,
-    },
-  ],
-});
-```
-
-### Query profiles
-
-Convenience form:
-
-```javascript
-const response = await client.queryProfiles("B25080914060004", "", 1, 50);
-```
-
-Semantic shortcut:
-
-```javascript
-const response = await client.getOrder("B25080914060004");
-```
-
-Raw payload form:
-
-```javascript
-const response = await client.queryProfiles({
-  orderNo: "B25080914060004",
-  iccid: "",
-  pager: {
-    pageNum: 1,
-    pageSize: 50,
-  },
-});
-```
-
-### Profile actions
-
-```javascript
-await client.cancelProfile("ICCID_VALUE", "ESIM_TRAN_NO");
-await client.suspendProfile("ICCID_VALUE", "ESIM_TRAN_NO");
-await client.unsuspendProfile("ICCID_VALUE", "ESIM_TRAN_NO");
-await client.revokeProfile("ICCID_VALUE", "ESIM_TRAN_NO");
-```
-
-You can also pass raw payload objects.
-
-### Balance and regions
-
-```javascript
-const balance = await client.queryBalance();
-const regions = await client.getSupportedRegions();
-```
-
-Normalized shortcuts:
-
-```javascript
-const balanceValue = await client.getBalanceValue();
-const normalizedRegions = await client.listSupportedRegions();
-```
-
-### Top up
-
-Convenience form:
-
-```javascript
-const response = await client.topUp(
-  "89852000263213655345",
-  "TOPUP_JC172",
-  "1747191693771_topup_partner7",
-);
-```
-
-Raw payload form:
-
-```javascript
-const response = await client.topUp({
-  iccid: "89852000263213655345",
-  packageCode: "TOPUP_JC172",
-  transactionId: "1747191693771_topup_partner7",
-});
-```
-
-For Day Pass extensions, query `listPackages({ type: "TOPUP", iccid })` and use the compatible package for the same plan variant. Supply `periodNum` (1–365 days) to `topUp`. The SDK sends it as a string. Initial orders use an integer in `packageInfoList`.
-
-### Day Pass discount rules
-
-```javascript
-const rules = await client.getDayPassDiscountRules();
-const selected = await client.getDayPassDiscountRules({ discountRuleCode: "UNLIMITED_PLAN_DISC" });
-const tiers = selected.obj.list.map(rule => rule.periodRuleList);
-```
-
-Match the package's `discountRuleCode` to `obj.list`. Each rule has a
-`validPeriod` and day ranges with a fixed deduction (reward type 10) or a
-pay ratio (20). These are supplier terms. Retail pricing stays with your app.
-
-### Query and set webhook
-
-`await client.queryWebhook()` reads the current settings via POST
-`/api/v1/open/webhook/query`. It returns the supplier response unchanged
-apart from the standard SDK metadata. Both queries also work in static mode.
-
-String shortcut:
-
-```javascript
-await client.setWebhook("https://webhook.endpoint.site/unique-webhook");
-```
-
-Object payload:
-
-```javascript
-await client.setWebhook({
-  webhook: "https://webhook.endpoint.site/unique-webhook",
-});
-```
-
-### Send SMS
-
-Convenience form:
-
-```javascript
-await client.sendSms("23072017992029", "Your Message!");
-```
-
-Raw payload form:
-
-```javascript
-await client.sendSms({
-  esimTranNo: "23072017992029",
-  message: "Your Message!",
-});
-```
-
-### Query usage
-
-Convenience form:
-
-```javascript
-await client.queryUsage(["25030303480009"]);
-```
-
-Raw payload form:
-
-```javascript
-await client.queryUsage({
-  esimTranNoList: ["25030303480009"],
-});
-```
-
-## Semantic Shortcuts
-
-These helpers keep the official API available, but expose more intent-driven names:
-
-```javascript
-await client.getCountryPackages("US");
-await client.getTopupPackagesByIccid("89852000263213655345");
-await client.getTopupPackagesByPackageCode("TOPUP_JC172");
-await client.getTopupPackagesBySlug("US_1_7");
-await client.getOrder("B25080914060004");
-```
-
-## Normalized Helpers
-
-If you want a more SDK-like shape instead of digging through `response.obj`, use the normalized helpers:
-
-```javascript
-const packages = await client.listPackages("US");
-console.log(packages.data);
-console.log(packages.count);
-
-const profiles = await client.listProfiles("B25080914060004");
-const usage = await client.listUsage(["25030303480009"]);
-const regions = await client.listSupportedRegions();
-```
-
-Those helpers preserve the original response fields and also add:
-
-- `data`: normalized array form
-- `count`: item count
-- derived fields like `priceAmount`, `volumeReadable`, `supportsTopUp`, `usageRatio`, `canBeCancelled`
-
-Example:
-
-```javascript
-const packages = await client.listPackages("US");
-
-console.log(packages.data[0].price); // 57000
-console.log(packages.data[0].priceAmount); // 5.7
-console.log(packages.data[0].volume); // 1073741824
-console.log(packages.data[0].volumeReadable); // "1.00 GB"
-```
-
-If you prefer the raw official payload shape, keep using `getAllDataPackages()`, `queryProfiles()`, `queryUsage()`, and `getSupportedRegions()`.
-
-## Webhook Helpers
-
-Webhook handling is still your application’s responsibility, but the SDK exposes small helpers so you do not have to re-define event names and basic payload parsing.
-
-```javascript
-const {
-  WEBHOOK_TYPES,
-  isWebhookEventType,
-  parseWebhookEvent,
-} = require("esimaccess-sdk");
-
-const event = parseWebhookEvent(req.body);
-
-if (event.notifyType === WEBHOOK_TYPES.DATA_USAGE) {
-  console.log(event.iccid, event.remainThreshold);
-}
-
-if (!isWebhookEventType(event.notifyType)) {
-  console.log("Unknown webhook type", event.raw);
-}
-```
-
-The SDK intentionally does not auto-route webhook business logic. In most systems that part is better handled by the application because storage, retries, notifications, and state transitions are domain-specific.
-
-## Notes On Comments And Stability
-
-- Comments in the source focus on protocol quirks and non-obvious SDK decisions, not line-by-line narration.
-- Semantic helpers are additive convenience APIs; the raw methods remain the most stable match to vendor documentation.
-- Normalized fields are derived from the current public API and are meant to improve ergonomics, but your application should still retain raw identifiers like `orderNo`, `iccid`, and `esimTranNo`.
-
-## Request limits
-
-Orders require a transaction ID (up to 50 characters) and 1–30 profiles.
-Each item needs a slug or package code and a positive integer count. Profile
-queries default to page 1 with 50 results (pages 1–10000, sizes 5–500).
-Profile actions, top-ups and SMS require an ICCID or eSIM transaction number.
-SMS messages allow 500 characters. Usage queries accept 1–10 transaction numbers.
-
-## Error Handling
-
-A timeout has code `ETIMEDOUT`. Reconcile uncertain writes before retrying.
-For explicit rejections, `error.response.success` is false. Both supplier
-message spellings are available through the non-enumerable
-`error.response?.errorMsg`. Treat this value as private. Errors omit raw
-bodies. Valid empty lists still produce an empty array.
-
-The SDK throws `EsimAccessError` for:
-
-- config validation failures
-- invalid request parameters (`invalid_parameter`, before dispatch)
-- invalid JSON, missing success or missing list fields (`invalid_response`)
-- timeout errors
-- network errors
-- non-2xx HTTP responses
-- API responses with `success: false`
-
-```javascript
-const { EsimAccess, EsimAccessError } = require("esimaccess-sdk");
-
-try {
-  const client = new EsimAccess({
-    accessCode: "<YOUR_ACCESS_CODE>",
-    secretKey: "<YOUR_SECRET_KEY>",
-  });
-
-  await client.initialize();
-  await client.queryBalance();
-} catch (error) {
+main().catch((error) => {
   if (error instanceof EsimAccessError) {
-    console.error(error.message);
-    console.error(error.code);
-    console.error(error.status);
-    console.error(error.requestId);
+    console.error(error.status, error.code, error.requestId);
   } else {
-    console.error(error);
+    console.error("Could not read the balance");
   }
+  process.exitCode = 1;
+});
+```
+
+The API represents USD in units of 0.0001. A balance of `10000` means USD 1.
+Keep integer values for order price checks. Use `formatMoney` for display.
+
+The remaining examples run inside an async function with an initialized
+`client`. Each method also works on `EsimAccessStatic` after
+`await EsimAccessStatic.init(config)`. The static client shares one account
+across callers. Use separate instances for multiple accounts.
+
+## Find a plan
+
+```js
+const passes = await client.listPackages({
+  locationCode: "CN",
+  type: "BASE",
+  dataType: 2,
+});
+
+for (const plan of passes.data) {
+  console.log(plan.slug, plan.dataPolicy, plan.priceAmount, plan.supportsTopUp);
 }
 ```
 
-## Notes
+`getAllDataPackages(filters)` returns the supplier's `obj.packageList`.
+`listPackages(filters)` keeps that list and adds `data` and `count`.
+Normalized items include `priceRaw`, `priceAmount`, `volumeReadable`,
+`activationPolicy`, `networkNames`, `ipExport` and `fupPolicy`.
 
-- eSIM Access currently does not provide a sandbox environment.
-- Test calls run against the live API.
-- The vendor recommends using real account funds and canceling test orders when appropriate.
-- Official rate limit is `8` requests per second, and the SDK applies that limit by default.
-- Time values are UTC, country codes are Alpha-2 ISO, and data values are in bytes.
+| Query filter | Returned dataType | Normalized dataPolicy |
+| --- | --- | --- |
+| 1 | 1 | total |
+| 2 | 2 | daily_speed_reduced |
+| 2 | 3 | daily_cutoff |
+| 2 | 4 | daily_unlimited |
+
+Read `supportTopUpType` on the **base plan** independently of the data policy.
+Values 2 and 3 enable `supportsTopUp`. Value 3 also sets
+`requiresTopUpPeriod`. A product returned by a TOPUP query can itself have
+`supportsTopUp: false`. That field describes whether it accepts further top-ups.
+
+### Check supplier discounts
+
+```js
+const rules = await client.getDayPassDiscountRules({
+  discountRuleCode: "UNLIMITED_PLAN_DISC",
+});
+for (const rule of rules.obj.list) {
+  console.log(rule.validPeriod, rule.rewardType, rule.periodRuleList);
+}
+```
+
+Use the package's `discountRuleCode`, or omit the argument to list all rules.
+Check the validity window and the tier's `minDays` and `maxDays`. Reward type
+10 uses a fixed `discountAmount`. Type 20 uses a `payRatio` such as 0.96 for
+4% off. The SDK leaves retail pricing to your application.
+
+## Buy and retrieve a profile
+
+**Calling the function below places a paid order.** Persist a unique
+`transactionId` for each purchase before calling the supplier. Use up to
+50 characters. Each batch can contain 1–30 profiles in total.
+
+```js
+async function buyDayPass(client, slug, transactionId) {
+  const order = await client.orderProfiles({
+    transactionId,
+    packageInfoList: [{ slug, count: 1, periodNum: 7 }],
+  });
+  return order.obj?.orderNo;
+}
+```
+
+Use a slug or package code. Omit `periodNum` for a fixed plan. For a Day Pass,
+send an integer from 1 to 365. You can supply an integer `price` per item and
+an `amount` for the order to have the supplier check the cost.
+
+Save the returned `orderNo`. Allocation is asynchronous. After the
+`ORDER_STATUS` notification, retrieve the existing order. If its reference
+is missing or the purchase timed out, reconcile the transaction before
+attempting another purchase.
+
+```js
+async function findProfiles(client, orderNo) {
+  if (!orderNo) throw new Error("Missing supplier order number");
+  const result = await client.listProfiles({ orderNo });
+  return result.data;
+}
+```
+
+`queryProfiles` returns `obj.esimList` and pagination in `obj.pager`. It accepts
+`orderNo`, `iccid`, `startTime`, `endTime` and `pager`. The default page is 1
+with 50 results. Valid page numbers are 1–10000 and page sizes are 5–500.
+Protect activation codes, QR links and card identifiers as subscriber data.
+
+## Extend a Day Pass
+
+[Day Pass top-ups](https://esimaccess.com/boost-unlimited-fup-plan-sales-with-top-up-feature/)
+must match the original SKU exactly. For example, keep the `_1Mbps` suffix
+on `CN_1_Daily_1Mbps`. Base and top-up package codes can differ. Use the
+original slug in the top-up request's `packageCode` field.
+
+**This example charges the supplier account** when it finds a matching offer.
+Use the original profile's `esimTranNo` and a new transaction ID for the extension.
+
+```js
+async function extendPass(client, iccid, esimTranNo, originalSlug, transactionId) {
+  const offers = await client.listPackages({ type: "TOPUP", iccid });
+  if (!offers.data.some(offer => offer.slug === originalSlug)) {
+    throw new Error("No matching extension available");
+  }
+  return client.topUp({
+    esimTranNo,
+    packageCode: originalSlug,
+    transactionId,
+    periodNum: 2,
+  });
+}
+```
+
+The SDK sends extension days as a string (`"2"`). The range is 1–365.
+For a standard top-up, use the compatible top-up package and omit the period.
+
+## Manage service and refunds
+
+Each action accepts `{ esimTranNo }` or `{ iccid }`. Prefer the profile transaction
+number. These operations change service at the supplier.
+
+| Method | Effect | Financial impact |
+| --- | --- | --- |
+| suspendProfile | Pause data service | No refund |
+| unsuspendProfile | Restore paused service | No refund |
+| cancelProfile | Return an eligible unused profile before installation | Supplier credits the reseller balance on success |
+| revokeProfile | Permanently close an active profile and remove its plan | No refund |
+
+For cancellation, check `esimStatus === "GOT_RESOURCE"` and
+`smdpStatus === "RELEASED"`. The normalized profile exposes this check as
+`canBeCancelled`. The supplier makes the final decision. Refunding the end
+customer is a separate payment operation.
+
+## Usage, SMS and webhooks
+
+- `listUsage([esimTranNo])` accepts 1–10 transaction numbers. Each item includes
+  `dataUsage`, `totalData`, `remainingData` in bytes and `lastUpdateTime`.
+  Supplier updates can lag by 2–3 hours.
+- `sendSms({ esimTranNo, message })` sends up to 500 characters to a supported
+  installed profile. API delivery support alone does not imply a device SMS allowance.
+- `queryWebhook()` reads the current configuration. Inspect the supplier's
+  `obj` in a controlled environment. Its exact shape has not been verified live.
+- `setWebhook("https://example.com/events")` changes the account's delivery URL.
+
+```js
+const { parseWebhookEvent, WEBHOOK_TYPES } = require("esimaccess-sdk");
+
+function handleNotification(body) {
+  const event = parseWebhookEvent(body);
+  if (event.notifyType === WEBHOOK_TYPES.ORDER_STATUS) return event.orderNo;
+  return null;
+}
+```
+
+The parser recognizes CHECK_HEALTH, ORDER_STATUS, ESIM_STATUS, SMDP_EVENT,
+DATA_USAGE and VALIDITY_USAGE. Unknown types have `isKnownType: false`.
+The parser only extracts fields. Verify the sender and deduplicate notifications
+by `notifyId` in your application.
+
+## Endpoint reference
+
+All paths use POST under `https://api.esimaccess.com/api/v1/open`.
+
+| Path | SDK method | Related helpers |
+| --- | --- | --- |
+| /package/list | getAllDataPackages | listPackages, getCountryPackages, getTopupPackagesByIccid, getTopupPackagesBySlug, getTopupPackagesByPackageCode |
+| /discountRule/list | getDayPassDiscountRules | |
+| /esim/order | orderProfiles | |
+| /esim/query | queryProfiles | getOrder, listProfiles |
+| /esim/topup | topUp | |
+| /esim/suspend | suspendProfile | |
+| /esim/unsuspend | unsuspendProfile | |
+| /esim/cancel | cancelProfile | |
+| /esim/revoke | revokeProfile | |
+| /esim/usage/query | queryUsage | listUsage |
+| /esim/sendSms | sendSms | |
+| /balance/query | queryBalance | getBalanceValue |
+| /location/list | getSupportedRegions | listSupportedRegions |
+| /webhook/query | queryWebhook | |
+| /webhook/save | setWebhook | |
+
+## Request handling
+
+The SDK signs the exact JSON body with HMAC-SHA256 and sets `RT-AccessCode`,
+`RT-RequestID`, `RT-Timestamp` and `RT-Signature`. To request signature
+authentication explicitly, pass `defaultHeaders: { "RT-AuthType": "KEY_PAIR" }`.
+The server's `RT-AuthType` header appears as `authType` when supplied.
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| baseUrl | https://api.esimaccess.com | Trusted API origin receiving signed requests |
+| timeoutMs | 30000 | Time allowed for the HTTP request and response body |
+| rateLimitPerSecond | 8 | Clients in one process share admission by origin and access code |
+| checkReady | unset | Awaited after rate limiting and before signing |
+| beforeRequest | unset | Synchronous guard immediately before dispatch |
+
+Throwing from either guard prevents dispatch and propagates the original error.
+Coordinate limits across processes in the application. The SDK never retries a
+request or follows a redirect.
+
+### Errors and upgrading from 0.1
+
+Catch `EsimAccessError`. Record `status`, `code` and `requestId` for diagnosis.
+Raw error bodies are omitted. The non-enumerable `error.response?.errorMsg`
+contains the supplier's private explanation from either spelling of the field.
+
+| Signal | Meaning and action |
+| --- | --- |
+| invalid_parameter | Input failed local validation. Correct it before sending. |
+| response.success === false | The supplier explicitly rejected the request. Check the business code. |
+| invalid_response | Invalid JSON, missing success flag or malformed list. Keep the previous catalog and investigate. |
+| ETIMEDOUT or network error | The supplier may have received the write. Reconcile before retrying. |
+
+A successful empty list returns `data: []`. Missing lists now throw.
+TypeScript consumers should read `obj.packageList`, `obj.esimList`,
+`obj.esimUsageList` or `obj.locationList` on raw list responses. Normalized
+methods keep the original `obj` alongside `data` and `count`.
 
 ## Development
 
-```bash
-npm run lint
-npm test
-```
+Run `npm ci`, `npm test` and `npm run lint`. Tests use simulated supplier
+responses and include strict TypeScript checks. No live credentials are required.
 
-Normalized packages expose `billingModel` (fixed or daily) and `dataPolicy` (total, daily_speed_reduced, daily_cutoff or daily_unlimited). Unknown data types produce null for both fields. Use `supportsTopUp` and `requiresTopUpPeriod` independently of the data policy.
+[MIT license](LICENSE)
