@@ -1,7 +1,9 @@
 {
-  "name": "esimaccess-sdk",
+  "name": "@homuranetwork/esimaccess-sdk",
   "version": "0.2.0",
-  "description": "Unofficial Node.js SDK for the eSIM Access reseller API",
+  "description": "Unofficial Node.js SDK for the eSIM Access reseller API, maintained by HomuraNetwork",
+  "files": ["index.js", "src"],
+  "publishConfig": { "access": "public" },
   "main": "index.js",
   "types": "src/EsimAccess.d.ts",
   "scripts": {

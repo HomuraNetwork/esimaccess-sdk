@@ -1,23 +1,28 @@
-# esimaccess-sdk
+# @homuranetwork/esimaccess-sdk
 
 A server-side Node.js client for the [eSIM Access reseller API](https://docs.esimaccess.com/).
 It signs requests, spaces them out and provides TypeScript declarations for
-all 15 REST endpoints below. This unofficial SDK has no runtime dependencies.
+all 15 REST endpoints below. It has no runtime dependencies.
+
+HomuraNetwork maintains this unofficial SDK independently. It is not affiliated
+with or endorsed by eSIM Access.
 
 ## Install and read your balance
 
-Use Node.js 18 or newer. To install the reviewed 0.2.0 code from GitHub, run
+Use Node.js 18 or newer. Install directly from GitHub with
 
 ```sh
-npm install github:HomuraNetwork/esimaccess-sdk#e90142c
+npm install github:HomuraNetwork/esimaccess-sdk
 ```
+
+Once published on npm, install with `npm install @homuranetwork/esimaccess-sdk`.
 
 Set `ESIMACCESS_ACCESS_CODE` and `ESIMACCESS_SECRET_KEY` in your server
 environment. Keep both out of browser bundles and logs. Save this read-only
 example as `balance.cjs` and run `node balance.cjs`.
 
 ```js
-const { EsimAccess, EsimAccessError, formatMoney } = require("esimaccess-sdk");
+const { EsimAccess, EsimAccessError, formatMoney } = require("@homuranetwork/esimaccess-sdk");
 
 async function main() {
   const client = await new EsimAccess({
@@ -193,7 +198,7 @@ customer is a separate payment operation.
 - `setWebhook("https://example.com/events")` changes the account's delivery URL.
 
 ```js
-const { parseWebhookEvent, WEBHOOK_TYPES } = require("esimaccess-sdk");
+const { parseWebhookEvent, WEBHOOK_TYPES } = require("@homuranetwork/esimaccess-sdk");
 
 function handleNotification(body) {
   const event = parseWebhookEvent(body);
