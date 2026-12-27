@@ -1,3 +1,4 @@
+const { requireParameter, hasText } = require("./services/validation");
 const Config = require("./core/Config");
 const { Auth } = require("./core/Auth");
 const HttpClient = require("./core/HttpClient");
@@ -89,14 +90,17 @@ class EsimAccess {
   }
 
   async getTopupPackagesByIccid(iccid) {
+    requireParameter(hasText(iccid), "Provide iccid.");
     return this.getAllDataPackages("", "TOPUP", "", "", iccid);
   }
 
   async getTopupPackagesByPackageCode(packageCode) {
+    requireParameter(hasText(packageCode), "Provide packageCode.");
     return this.getAllDataPackages("", "TOPUP", packageCode);
   }
 
   async getTopupPackagesBySlug(slug) {
+    requireParameter(hasText(slug), "Provide slug.");
     return this.getAllDataPackages("", "TOPUP", "", slug);
   }
 
@@ -229,11 +233,7 @@ class EsimAccess {
           periodNum,
         });
 
-    return this.ordersService.topUp(
-      typeof payload.periodNum === "number"
-        ? { ...payload, periodNum: String(payload.periodNum) }
-        : payload,
-    );
+    return this.ordersService.topUp(payload);
   }
 
   async setWebhook(webhookOrPayload) {

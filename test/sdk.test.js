@@ -50,14 +50,14 @@ test("SDK methods call the documented endpoints", async () => {
     const client = await new EsimAccess(createConfig()).initialize();
 
     await client.getAllDataPackages({ locationCode: "US" });
-    await client.orderProfiles({ transactionId: "txn-1" });
+    await client.orderProfiles({ transactionId: "txn-1", packageInfoList: [{ slug: "plan", count: 1, periodNum: 365 }] });
     await client.queryProfiles({ orderNo: "order-1" });
     await client.cancelProfile({ esimTranNo: "tran-1" });
     await client.suspendProfile({ iccid: "iccid-1" });
     await client.unsuspendProfile({ iccid: "iccid-1" });
     await client.revokeProfile({ iccid: "iccid-1" });
     await client.queryBalance();
-    await client.topUp({ iccid: "iccid-1", packageCode: "TOPUP_1" });
+    await client.topUp({ iccid: "iccid-1", packageCode: "TOPUP_1", transactionId: "txn-2" });
     await client.setWebhook("https://example.com/webhook");
     await client.sendSms({ esimTranNo: "tran-1", message: "hello" });
     await client.queryUsage({ esimTranNoList: ["tran-1"] });
@@ -404,4 +404,38 @@ test("clients share admission per account and a failed check prevents dispatch",
   assert.equal((await pending).authType, "KEY_PAIR");
   await blocked;
   assert.deepEqual(events, ["sent", "check"]);
+});
+
+test("invalid requests never enter dispatch", async (t) => {
+  const send = t.mock.method(globalThis, "fetch", async () => createSuccessResponse({}));
+  const client = await new EsimAccess(createConfig()).initialize();
+  const item = { slug: "plan", count: 1 };
+  const topup = { iccid: "card", packageCode: "plan", transactionId: "txn" };
+  for (const request of [
+    () => client.orderProfiles([item]),
+    () => client.orderProfiles([], { transactionId: "t" }),
+    () => client.orderProfiles([item], { transactionId: "t".repeat(51) }),
+    () => client.orderProfiles([{ count: 1 }], { transactionId: "t" }),
+    () => client.orderProfiles([{ ...item, periodNum: "2" }], { transactionId: "t" }),
+    () => client.orderProfiles([item, { ...item, count: 30 }], { transactionId: "t" }),
+    () => client.queryProfiles("", "", 0, 50),
+    () => client.queryProfiles({ pager: { pageNum: 1, pageSize: 501 } }),
+    () => client.cancelProfile({}),
+    () => client.suspendProfile(" "),
+    () => client.unsuspendProfile(),
+    () => client.revokeProfile({ orderNo: "order" }),
+    () => client.topUp("card", "plan"),
+    () => client.topUp({ ...topup, periodNum: "366" }),
+    () => client.topUp({ ...topup, periodNum: 0 }),
+    () => client.topUp({ ...topup, periodNum: "1.5" }),
+    () => client.queryUsage([]),
+    () => client.queryUsage(Array(11).fill("profile")),
+    () => client.queryUsage([" "]),
+    () => client.sendSms("profile", "a".repeat(501)),
+    () => client.setWebhook("invalid"),
+    () => client.getTopupPackagesBySlug(""),
+    () => client.getTopupPackagesByIccid(" "),
+    () => client.listPackages({ dataType: 3 }),
+  ]) await assert.rejects(request(), { code: "invalid_parameter" });
+  assert.equal(send.mock.callCount(), 0);
 });
