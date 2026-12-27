@@ -80,6 +80,11 @@ class EsimAccessStatic {
     return this.client.getOrder(orderNo, iccid, pageNum, pageSize);
   }
 
+  static async getProfile(identifier) {
+    this.ensureInitialized();
+    return this.client.getProfile(identifier);
+  }
+
   static async listProfiles(...args) {
     this.ensureInitialized();
     return this.client.listProfiles(...args);

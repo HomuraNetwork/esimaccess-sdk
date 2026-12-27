@@ -1,4 +1,4 @@
-const { requireParameter, hasText } = require("./services/validation");
+const { requireParameter, hasText, requireProfile } = require("./services/validation");
 const Config = require("./core/Config");
 const { Auth } = require("./core/Auth");
 const HttpClient = require("./core/HttpClient");
@@ -150,6 +150,16 @@ class EsimAccess {
 
   async getOrder(orderNo, iccid = "", pageNum = 1, pageSize = 50) {
     return this.queryProfiles(orderNo, iccid, pageNum, pageSize);
+  }
+
+  async getProfile(identifier) {
+    requireProfile(identifier);
+    const { iccid, esimTranNo } = identifier;
+    const { data } = await this.listProfiles({ iccid, esimTranNo });
+    // ICCIDs can be reused. Never select the first of several matches.
+    const matches = data.filter((profile) =>
+      (!iccid || profile.iccid === iccid) && (!esimTranNo || profile.esimTranNo === esimTranNo));
+    return matches.length === 1 ? matches[0] : null;
   }
 
   async listProfiles(...args) {

@@ -129,7 +129,7 @@ async function findProfiles(client, orderNo) {
 ```
 
 `queryProfiles` returns `obj.esimList` and pagination in `obj.pager`. It accepts
-`orderNo`, `iccid`, `startTime`, `endTime` and `pager`. The default page is 1
+`orderNo`, `esimTranNo`, `iccid`, `startTime`, `endTime` and `pager`. The default page is 1
 with 50 results. Valid page numbers are 1–10000 and page sizes are 5–500.
 Protect activation codes, QR links and card identifiers as subscriber data.
 
@@ -180,6 +180,9 @@ customer is a separate payment operation.
 
 ## Usage, SMS and webhooks
 
+- If you only have an ICCID, call `await client.getProfile({ iccid })` first.
+  It returns a single matching profile or `null` for no match or ambiguous
+  results. Use the profile’s `esimTranNo` for usage queries.
 - `listUsage([esimTranNo])` accepts 1–10 transaction numbers. Each item includes
   `dataUsage`, `totalData`, `remainingData` in bytes and `lastUpdateTime`.
   Supplier updates can lag by 2–3 hours.
@@ -213,7 +216,7 @@ All paths use POST under `https://api.esimaccess.com/api/v1/open`.
 | /package/list | getAllDataPackages | listPackages, getCountryPackages, getTopupPackagesByIccid, getTopupPackagesBySlug, getTopupPackagesByPackageCode |
 | /discountRule/list | getDayPassDiscountRules | |
 | /esim/order | orderProfiles | |
-| /esim/query | queryProfiles | getOrder, listProfiles |
+| /esim/query | queryProfiles | getOrder, getProfile, listProfiles |
 | /esim/topup | topUp | |
 | /esim/suspend | suspendProfile | |
 | /esim/unsuspend | unsuspendProfile | |

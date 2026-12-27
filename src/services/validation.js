@@ -9,7 +9,7 @@ function hasText(value) {
 }
 
 function requireProfile(payload) {
-  requireParameter(hasText(payload.iccid) || hasText(payload.esimTranNo), "Provide iccid or esimTranNo.");
+  requireParameter(hasText(payload?.iccid) || hasText(payload?.esimTranNo), "Provide iccid or esimTranNo.");
 }
 
 module.exports = { requireParameter, hasText, requireProfile };

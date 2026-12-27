@@ -102,6 +102,7 @@ declare namespace EsimAccessSDK {
   }
 
   export interface QueryProfilesRequest {
+    esimTranNo?: string;
     orderNo?: string;
     iccid?: string;
     startTime?: string;
@@ -473,6 +474,7 @@ declare namespace EsimAccessSDK {
       pageNum?: number,
       pageSize?: number,
     ): Promise<ListResult<ProfileListResult>>;
+    getProfile(identifier: CommonIdentifierRequest): Promise<NormalizedProfile | null>;
     listProfiles(
       ...args: unknown[]
     ): Promise<NormalizedListResponse<NormalizedProfile, ProfileListResult>>;

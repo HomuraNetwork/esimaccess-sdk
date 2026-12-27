@@ -460,3 +460,17 @@ test("instance and static clients query webhook settings and Day Pass pricing ru
     ["POST", "/api/v1/open/discountRule/list", { discountRuleCode: "pass" }],
   ]);
 });
+
+test("getProfile requires one matching profile and respects both identifiers", async (t) => {
+  const client = await EsimAccessStatic.init(createConfig());
+  t.after(() => { EsimAccessStatic.client = undefined; });
+  const profile = { iccid: "card", esimTranNo: "txn" };
+  let esimList = [profile];
+  t.mock.method(globalThis, "fetch", async () => createSuccessResponse({ esimList }));
+  assert.equal((await EsimAccessStatic.getProfile({ iccid: "card" })).esimTranNo, "txn");
+  assert.equal(await client.getProfile({ iccid: "other" }), null);
+  assert.equal(await client.getProfile({ ...profile, esimTranNo: "other" }), null);
+  esimList = [profile, { ...profile, esimTranNo: "another" }];
+  assert.equal(await client.getProfile({ iccid: "card" }), null);
+  await assert.rejects(client.getProfile({}), { code: "invalid_parameter" });
+});
