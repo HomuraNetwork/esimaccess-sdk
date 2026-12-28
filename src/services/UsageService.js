@@ -18,7 +18,9 @@ function matchUsage(ids, rows) {
   return ids.map(id => {
     const data = matches.get(id);
     if (data && validBytes(data.dataUsage) && validBytes(data.totalData) &&
-        (data.lastUpdateTime == null || (hasText(data.lastUpdateTime) && Number.isFinite(Date.parse(data.lastUpdateTime))))) {
+        (data.lastUpdateTime == null ||
+          (typeof data.lastUpdateTime === "string" && !data.lastUpdateTime.trim()) ||
+          (hasText(data.lastUpdateTime) && Number.isFinite(Date.parse(data.lastUpdateTime))))) {
       return { id, ok: true, data };
     }
     const error = new EsimAccessError("Missing, inconsistent or invalid usage record.", {

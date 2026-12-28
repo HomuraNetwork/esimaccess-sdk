@@ -36,14 +36,16 @@ test("public bulk API deduplicates in order and signs 10 + 1 without relaxing qu
 test("only exact unique or identical records match, never by ICCID or position", async t => {
   mock(t, () => ok([
     { ...row("foreign"), iccid: "missing" }, row("good"), row("good"),
+    { ...row("blank-date"), lastUpdateTime: "" },
     row("conflict"), { ...row("conflict"), totalData: 9 }, row("conflict"),
     { ...row("bad"), dataUsage: -1 }, { ...row("empty"), totalData: null },
     { ...row("date"), lastUpdateTime: "invalid" }, null, row("CASE"),
   ]));
   const api = await client("mixed");
-  const { results } = await api.getUsageBulk(["missing", "good", "conflict", "bad", "empty", "date", "case"]);
+  const { results } = await api.getUsageBulk(["missing", "good", "blank-date", "conflict", "bad", "empty", "date", "case"]);
   for (const item of results) {
     if (item.id === "good") assert.deepEqual(item.data, row("good"));
+    else if (item.id === "blank-date") assert.deepEqual(item.data, { ...row("blank-date"), lastUpdateTime: "" });
     else {
       assert.equal(item.ok, false);
       assert.ok(item.error instanceof EsimAccessError);
