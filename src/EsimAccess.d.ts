@@ -17,6 +17,7 @@ declare namespace EsimAccessSDK {
     baseUrl?: string;
     timeoutMs?: number;
     defaultHeaders?: Record<string, string>;
+    /** Stops queued work only. Requests already sent retain their HTTP timeout. */
     signal?: AbortSignal;
     queueTimeoutMs?: number;
     rateLimitPerSecond?: number;
@@ -217,6 +218,11 @@ declare namespace EsimAccessSDK {
     packageList?: DataPackage[];
   }
 
+  export interface TopUpResult extends ProfileOperationResult {
+    transactionId: string;
+    iccid: string;
+  }
+
   export interface ProfileListResult extends LooseObject {
     esimList: ProfileOperationResult[];
     pager?: PaginationRequest & { total: number };
@@ -340,6 +346,20 @@ declare namespace EsimAccessSDK {
   }
 
   export interface WebhookEventContent extends LooseObject {
+    orderStatus?: string;
+    eid?: string;
+    timestamp?: string;
+    seqNumber?: number | null;
+    notifyStatus?: string | null;
+    totalVolume?: number;
+    orderUsage?: number;
+    remainVolume?: number;
+    /** Bytes for DATA_USAGE, days for VALIDITY_USAGE. */
+    remain?: number;
+    lastUpdateTime?: string;
+    totalDuration?: number;
+    durationUnit?: string;
+    expiredTime?: string;
     orderNo?: string;
     iccid?: string;
     esimTranNo?: string;
@@ -527,14 +547,14 @@ declare namespace EsimAccessSDK {
     queryBalance(): Promise<ApiResult<BalanceResult>>;
     getBalanceValue(): Promise<number | string | null>;
 
-    topUp(payload: TopUpRequest): Promise<ApiResult<ProfileOperationResult>>;
+    topUp(payload: TopUpRequest): Promise<ApiResult<TopUpResult> & { obj: TopUpResult }>;
     topUp(
       iccid: string,
       packageCode: string,
       transactionId: string,
       esimTranNo?: string,
       periodNum?: number | string,
-    ): Promise<ApiResult<ProfileOperationResult>>;
+    ): Promise<ApiResult<TopUpResult> & { obj: TopUpResult }>;
 
     queryWebhook(): Promise<ApiResult<WebhookResult>>;
     getDayPassDiscountRules(filters?: { discountRuleCode?: string }): Promise<ListResult<{ list: DayPassDiscountRule[] }>>;

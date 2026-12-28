@@ -43,6 +43,10 @@ test("SDK methods call the documented endpoints", async () => {
 
   global.fetch = async (url, options) => {
     calls.push({ url: String(url), body: options.body });
+    if (url.pathname.endsWith("/esim/topup")) {
+      const { iccid, transactionId } = JSON.parse(options.body);
+      return createSuccessResponse({ iccid, transactionId });
+    }
     return createSuccessResponse({ orderNo: "example", packageList: [], esimList: [], esimUsageList: [], locationList: [] });
   };
 
@@ -118,6 +122,10 @@ test("convenience method overloads build official payloads", async () => {
 
   global.fetch = async (url, options) => {
     calls.push({ url: String(url), body: options.body });
+    if (url.pathname.endsWith("/esim/topup")) {
+      const { iccid, transactionId } = JSON.parse(options.body);
+      return createSuccessResponse({ iccid, transactionId });
+    }
     return createSuccessResponse({ orderNo: "example", packageList: [], esimList: [], esimUsageList: [], locationList: [] });
   };
 
@@ -316,6 +324,9 @@ test("Day Pass discovery and extension follow the API request types", async (t) 
   const calls = [];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     calls.push([url.pathname, JSON.parse(options.body)]);
+    if (url.pathname.endsWith("/esim/topup")) {
+      return createSuccessResponse({ iccid: "card", transactionId: "tx" });
+    }
     return createSuccessResponse({
       packageList: [{ packageCode: "TOPUP_PASS", dataType: 2, supportTopUpType: 1 }],
     });

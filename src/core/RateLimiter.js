@@ -25,24 +25,30 @@ class RateLimiter {
     const deadline = performance.now() + this.timeout;
     const timeout = new EsimAccessError("Request queue timed out.", { code: "queue_timeout" });
     let timer, abort;
-    const expired = new Promise((_, reject) => {
-      abort = () => reject(config.signal.reason);
+    const expired = new Promise(resolve => {
+      abort = () => resolve({ error: config.signal.reason });
       config.signal?.addEventListener("abort", abort, { once: true });
-      timer = setTimeout(() => reject(timeout), this.timeout);
+      timer = setTimeout(() => resolve({ error: timeout }), this.timeout);
     });
+    // An abort may occur synchronously, even when no waiter is active.
+    const waitFor = async work => {
+      const stopped = await Promise.race([Promise.resolve(work).then(() => null), expired]);
+      if (stopped) throw stopped.error;
+    };
     try {
-      if (queued) await Promise.race([slot, expired]);
+      if (queued) await waitFor(slot);
       while (state.next > performance.now()) {
-        await Promise.race([delay(Math.ceil(state.next - performance.now())), expired]);
+        await waitFor(delay(Math.ceil(state.next - performance.now())));
       }
       config.signal?.throwIfAborted();
-      if (config.checkReady) await Promise.race([config.checkReady(), expired]);
+      if (config.checkReady) await waitFor(config.checkReady());
       config.signal?.throwIfAborted();
       if (performance.now() >= deadline) throw timeout;
       const guard = config.beforeRequest?.();
-      if (guard?.then) await Promise.race([guard, expired]);
+      if (guard?.then) await waitFor(guard);
       config.signal?.throwIfAborted();
       if (performance.now() >= deadline) throw timeout;
+      config.signal?.removeEventListener("abort", abort);
       // send signs and invokes fetch synchronously. Release without waiting for I/O.
       const response = send();
       state.next = performance.now() + this.intervalMs;

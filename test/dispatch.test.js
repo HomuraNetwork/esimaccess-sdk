@@ -88,3 +88,52 @@ test("write failures expose dispatch and backoff without replay", async t => {
   await assert.rejects(api.getAllDataPackages({ type: "bad" }), { dispatched: false });
   assert.equal(send.mock.callCount(), 3);
 });
+
+test("top-up confirms the transaction and card with either response generation", async t => {
+  const api = await client("confirm");
+  const old = { transactionId: "tx", iccid: "card" };
+  const current = { ...old, topUpEsimTranNo: "extension" };
+  const request = { ...old, packageCode: "plan" };
+  const invalid = [undefined, null, {}, { iccid: "card" }, { ...old, transactionId: "other" },
+    { ...old, iccid: "other" }, { ...old, iccid: " " }];
+  const responses = [old, current, ...invalid];
+  const send = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ success: true, obj: responses.shift() }));
+  assert.deepEqual((await api.topUp(request)).obj, old);
+  assert.deepEqual((await api.topUp({ esimTranNo: "profile", transactionId: "tx", packageCode: "plan" })).obj, current);
+  for (let i = 0; i < invalid.length; i++) {
+    await assert.rejects(api.topUp(request), { code: "invalid_response", dispatched: true, status: 200 });
+  }
+  assert.equal(send.mock.callCount(), invalid.length + 2);
+});
+
+test("queryWebhook signs a read and preserves provider fields after dispatch", async t => {
+  const controller = new AbortController();
+  const api = await client("hooks", { signal: controller.signal });
+  const obj = { webhook: "https://receiver.invalid/events", extra: false };
+  const send = t.mock.method(globalThis, "fetch", async (url, options) => {
+    controller.abort(new Error("stop queued work"));
+    assert.equal(options.signal.aborted, false);
+    assert.equal(url.pathname, "/api/v1/open/webhook/query");
+    assert.equal(options.method, "POST");
+    assert.equal(options.body, "{}");
+    const h = options.headers;
+    const signed = h["RT-Timestamp"] + h["RT-RequestID"] + "hooks{}";
+    assert.equal(h["RT-Signature"], createHmac("sha256", "test-only").update(signed).digest("hex"));
+    return Response.json({ success: true, obj });
+  });
+  assert.deepEqual((await api.queryWebhook()).obj, obj);
+  await assert.rejects(api.queryWebhook(), error => error === controller.signal.reason);
+  assert.equal(send.mock.callCount(), 1);
+});
+
+test("usage holes never turn into null identifiers and used profiles cannot be refunded", async t => {
+  const api = await client("usage");
+  const send = t.mock.method(globalThis, "fetch", async () => Response.json({ success: true }));
+  await assert.rejects(api.queryUsage(Array(1)), { code: "invalid_parameter", dispatched: false });
+  assert.equal(send.mock.callCount(), 0);
+  const { normalizeProfile } = require("..");
+  const profile = { esimStatus: "GOT_RESOURCE", smdpStatus: "RELEASED" };
+  assert.equal(normalizeProfile({ ...profile, orderUsage: 1 }).canBeCancelled, false);
+  assert.equal(normalizeProfile({ ...profile, orderUsage: 0 }).canBeCancelled, true);
+});

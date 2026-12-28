@@ -1,6 +1,13 @@
 const EsimAccessError = require("../errors/EsimAccessError");
 
+const { hasText } = require("../services/validation");
 const { toRequestBody } = require("./Auth");
+
+function matchesTopUp(raw, result) {
+  const request = JSON.parse(raw);
+  return hasText(result?.transactionId) && result.transactionId === request.transactionId &&
+    hasText(result.iccid) && (!hasText(request.iccid) || result.iccid === request.iccid);
+}
 
 class HttpClient {
   constructor(config, auth, rateLimiter) {
@@ -72,6 +79,7 @@ class HttpClient {
     if ((payload?.success !== true && payload?.success !== "true") ||
         (url.pathname === "/api/v1/open/esim/order" &&
           (typeof payload.obj?.orderNo !== "string" || !payload.obj.orderNo.trim())) ||
+        (url.pathname === "/api/v1/open/esim/topup" && !matchesTopUp(raw, payload.obj)) ||
         (listKey && !Array.isArray(payload.obj?.[listKey]))) {
       throw new EsimAccessError("Invalid API response.", { ...meta, code: "invalid_response" });
     }

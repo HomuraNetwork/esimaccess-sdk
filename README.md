@@ -181,9 +181,14 @@ number. These operations change service at the supplier.
 | revokeProfile | Permanently close an active profile and remove its plan | No refund |
 
 For cancellation, check `esimStatus === "GOT_RESOURCE"` and
-`smdpStatus === "RELEASED"`. The normalized profile exposes this check as
+`smdpStatus === "RELEASED"`. If supplied, `orderUsage` must be zero. The normalized profile exposes this check as
 `canBeCancelled`. The supplier makes the final decision. Refunding the end
 customer is a separate payment operation.
+
+A successful top-up must return the submitted `transactionId` and a nonempty
+`iccid` matching the card if one was supplied. Older responses may omit
+`topUpEsimTranNo`. Missing or inconsistent confirmation yields `invalid_response`
+with `dispatched: true`. Reconcile before attempting another purchase.
 
 ## Usage, SMS and webhooks
 
@@ -211,6 +216,9 @@ function handleNotification(body) {
 
 The parser recognizes CHECK_HEALTH, ORDER_STATUS, ESIM_STATUS, SMDP_EVENT,
 DATA_USAGE and VALIDITY_USAGE. Unknown types have `isKnownType: false`.
+Read event-specific fields from `event.content`. For example, `remain` is in
+bytes for DATA_USAGE and days for VALIDITY_USAGE. Use `expiredTime` for the
+exact cutoff. SMDP_EVENT can include a null `seqNumber`.
 The parser only extracts fields. Verify the sender and deduplicate notifications
 by `notifyId` in your application.
 
