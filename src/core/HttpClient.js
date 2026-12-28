@@ -16,14 +16,14 @@ class HttpClient {
     this.rateLimiter = rateLimiter;
   }
 
-  async post(path, body = {}, listKey) {
+  async post(path, body = {}, listKey, admission = this.config) {
     const url = new URL(path, this.config.baseUrl);
     if (url.origin !== this.config.baseUrl) {
       throw new EsimAccessError("Unexpected API origin.", { code: "invalid_parameter" });
     }
     const raw = toRequestBody(body);
     const topup = listKey === "packageList" && JSON.parse(raw)?.type === "TOPUP";
-    return this.rateLimiter.dispatch(this.config, () => this.send(url, raw, listKey, topup));
+    return this.rateLimiter.dispatch(admission, () => this.send(url, raw, listKey, topup));
   }
 
   async send(url, raw, listKey, topup) {

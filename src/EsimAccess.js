@@ -287,6 +287,11 @@ class EsimAccess {
     return this.usageService.queryUsage(payload);
   }
 
+  async getUsageBulk(esimTranNos, options) {
+    this.ensureInitialized();
+    return this.usageService.getUsageBulk(esimTranNos, options);
+  }
+
   async listUsage(...args) {
     const response = await this.queryUsage(...args);
     return normalizeUsageResponse(response);

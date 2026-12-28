@@ -253,6 +253,15 @@ declare namespace EsimAccessSDK {
     lastUpdateTime?: string | null;
   }
 
+  export interface BulkUsageOptions {
+    concurrency?: number;
+    signal?: AbortSignal;
+  }
+
+  export type BulkUsageResult =
+    | { id: string; ok: true; data: UsageResult & { esimTranNo: string; dataUsage: number; totalData: number } }
+    | { id: string; ok: false; error: EsimAccessError };
+
   export interface UsageListResult extends LooseObject {
     esimUsageList: UsageResult[];
   }
@@ -570,6 +579,7 @@ declare namespace EsimAccessSDK {
       iccid?: string,
     ): Promise<ApiResult<SmsResult>>;
 
+    getUsageBulk(esimTranNos: readonly string[], options?: BulkUsageOptions): Promise<{ results: BulkUsageResult[] }>;
     queryUsage(payload: QueryUsageRequest): Promise<ListResult<UsageListResult>>;
     queryUsage(esimTranNoList: string[]): Promise<ListResult<UsageListResult>>;
     listUsage(...args: unknown[]): Promise<NormalizedListResponse<NormalizedUsage, UsageListResult>>;

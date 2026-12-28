@@ -20,3 +20,12 @@ async function check() {
   // @ts-expect-error An order number cannot identify a profile for revocation.
   await EsimAccessStatic.revokeProfile({ orderNo: "order" });
 }
+
+async function checkBulk() {
+  const { results } = await client.getUsageBulk(["a", "b"] as const, { concurrency: 2 });
+  for (const item of results) {
+    if (item.ok) item.data.totalData.toFixed();
+    else item.error.retryAfterMs?.toFixed();
+  }
+  await EsimAccessStatic.getUsageBulk([]);
+}

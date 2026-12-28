@@ -222,6 +222,42 @@ exact cutoff. SMDP_EVENT can include a null `seqNumber`.
 The parser only extracts fields. Verify the sender and deduplicate notifications
 by `notifyId` in your application.
 
+### Bulk usage
+
+Both the initialized client and `EsimAccessStatic` provide
+`getUsageBulk(esimTranNos, { concurrency = 1, signal } = {})`.
+
+```js
+const { results } = await client.getUsageBulk(transactionNumbers, { concurrency: 2 });
+for (const result of results) {
+  if (result.ok) {
+    const { dataUsage, totalData, lastUpdateTime } = result.data;
+    // Associate these bytes and the provider timestamp with result.id.
+  } else {
+    const { code, dispatched, retryAfterMs } = result.error;
+    // Keep the previous observation and decide when to schedule a new read.
+  }
+}
+```
+
+- Supply an array of nonblank strings. Invalid input rejects before dispatch.
+  An empty array returns no results. Exact duplicates collapse in first-seen order.
+- Each request contains up to 10 IDs. Concurrency limits in-flight batches per
+  call (1–8). All requests still use the shared account dispatch queue.
+  `queryUsage` and `listUsage` retain their 1–10 ID limit.
+- Each success contains one raw usage record matched by exact `esimTranNo`.
+  Unknown IDs are ignored. Missing records, conflicting duplicates and invalid
+  byte counts produce a per-ID `EsimAccessError`. Identical repeats are accepted.
+- A failed batch yields errors for its IDs without retrying. HTTP 429, provider
+  900001 or a failure with Retry-After stops unsent work in this call. In-flight
+  batches finish. Deferred IDs have code `usage_deferred`, `dispatched: false`
+  and a retry delay hint (one second if absent). No shared cooldown is imposed
+  on unrelated calls. Schedule future reads in the application.
+- A guard exception or client/call signal cancellation rejects the bulk call
+  with the original reason. Queued work stops. HTTP requests already started
+  keep their own timeout. Provider usage can lag by 2–3 hours. The SDK stores
+  no usage history and sets no refresh schedule.
+
 ## Endpoint reference
 
 All paths use POST under `https://api.esimaccess.com/api/v1/open`.
@@ -237,7 +273,7 @@ All paths use POST under `https://api.esimaccess.com/api/v1/open`.
 | /esim/unsuspend | unsuspendProfile | |
 | /esim/cancel | cancelProfile | |
 | /esim/revoke | revokeProfile | |
-| /esim/usage/query | queryUsage | listUsage |
+| /esim/usage/query | queryUsage | listUsage, getUsageBulk |
 | /esim/sendSms | sendSms | |
 | /balance/query | queryBalance | getBalanceValue |
 | /location/list | getSupportedRegions | listSupportedRegions |

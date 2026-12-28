@@ -157,6 +157,11 @@ class EsimAccessStatic {
     return this.client.queryUsage(esimTranNoListOrPayload);
   }
 
+  static async getUsageBulk(esimTranNos, options) {
+    this.ensureInitialized();
+    return this.client.getUsageBulk(esimTranNos, options);
+  }
+
   static async listUsage(...args) {
     this.ensureInitialized();
     return this.client.listUsage(...args);
