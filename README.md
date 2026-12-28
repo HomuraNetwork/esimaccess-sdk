@@ -239,21 +239,37 @@ All paths use POST under `https://api.esimaccess.com/api/v1/open`.
 ## Request handling
 
 The SDK signs the exact JSON body with HMAC-SHA256 and sets `RT-AccessCode`,
-`RT-RequestID`, `RT-Timestamp` and `RT-Signature`. To request signature
-authentication explicitly, pass `defaultHeaders: { "RT-AuthType": "KEY_PAIR" }`.
+`RT-RequestID`, `RT-Timestamp` and `RT-Signature`. Requests now always include
+`RT-AuthType: KEY_PAIR`. Custom headers cannot override RT headers, Host,
+Content-Length or Content-Type. Use a trusted HTTPS origin without credentials,
+query or fragment. The API uses absolute paths. Create a new client to rotate keys.
 The server's `RT-AuthType` header appears as `authType` when supplied.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
 | baseUrl | https://api.esimaccess.com | Trusted API origin receiving signed requests |
 | timeoutMs | 30000 | Time allowed for the HTTP request and response body |
-| rateLimitPerSecond | 8 | Clients in one process share admission by origin and access code |
+| queueTimeoutMs | 30000 | Admission budget including guard time, up to 256 pending requests per queue |
+| signal | unset | Client-wide AbortSignal for queued requests and guards. In-flight requests retain their HTTP timeout |
+| rateLimitPerSecond | 8 | Values above 8 are capped. Clients sharing the same SDK module, origin and access code share one queue |
 | checkReady | unset | Awaited after rate limiting and before signing |
 | beforeRequest | unset | Synchronous guard immediately before dispatch |
 
 Throwing from either guard prevents dispatch and propagates the original error.
 Coordinate limits across processes in the application. The SDK never retries a
 request or follows a redirect.
+
+The interval after each dispatch uses that client's rate. Configure the same
+lower rate on every instance if splitting capacity across processes. An expired
+guard cannot cause a later send, but its own work may continue.
+
+SDK errors expose `dispatched` (fetch was attempted), `retryAfterMs` (nullable),
+and `backoffRecommended` (HTTP 429 or provider 900001). Caller guard errors and
+abort reasons pass through unchanged. Queue expiry (`queue_timeout`) and overflow
+(`queue_full`) occur before dispatch. Backoff is a scheduling hint for reads.
+After an ambiguous write failure, including an order success missing `orderNo`,
+reconcile with provider records before taking further action. Do not automatically
+replay orders, top-ups, cancellations, status changes, SMS or webhook updates.
 
 ### Errors and upgrading from 0.1
 

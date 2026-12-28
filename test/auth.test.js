@@ -35,7 +35,7 @@ test("Auth creates HMAC signature using official formula", () => {
   const originalNow = Date.now;
   const originalRandomUUID = crypto.randomUUID;
 
-  Date.now = () => 1628670421;
+  Date.now = () => 1628670421000;
   crypto.randomUUID = () => "4ce9d9cdac9e4e17b3a2c66c358c1ce2";
 
   try {
@@ -47,22 +47,16 @@ test("Auth creates HMAC signature using official formula", () => {
     );
 
     const context = auth.createRequestContext({ imsi: "326543826" });
-    const expectedSignData =
-      '16286704214ce9d9cdac9e4e17b3a2c66c358c1ce211111{"imsi":"326543826"}';
-    const expectedSignature = crypto
-      .createHmac("sha256", "1111")
-      .update(expectedSignData)
-      .digest("hex")
-      .toLowerCase();
+    const expectedSignature = "8e54259ffbece53f479a1b07845d9afb1b1239a953a9a793a1cf2fb6cbd70bc2";
 
     assert.equal(context.requestBody, '{"imsi":"326543826"}');
-    assert.equal(context.timestamp, "1628670421");
+    assert.equal(context.timestamp, "1628670421000");
     assert.equal(context.requestId, "4ce9d9cdac9e4e17b3a2c66c358c1ce2");
     assert.equal(context.signature, expectedSignature);
     assert.deepEqual(context.headers, {
       "RT-AccessCode": "11111",
       "RT-RequestID": "4ce9d9cdac9e4e17b3a2c66c358c1ce2",
-      "RT-Timestamp": "1628670421",
+      "RT-Timestamp": "1628670421000",
       "RT-Signature": expectedSignature,
     });
   } finally {

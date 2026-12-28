@@ -17,6 +17,8 @@ declare namespace EsimAccessSDK {
     baseUrl?: string;
     timeoutMs?: number;
     defaultHeaders?: Record<string, string>;
+    signal?: AbortSignal;
+    queueTimeoutMs?: number;
     rateLimitPerSecond?: number;
     checkReady?: () => void | Promise<void>;
     beforeRequest?: () => void;
@@ -45,6 +47,8 @@ declare namespace EsimAccessSDK {
     status?: number | null;
     requestId?: string | null;
     authType?: string | null;
+    dispatched?: boolean;
+    retryAfterMs?: number | null;
     details?: LooseObject | null;
     response?: ApiResponse | null;
     cause?: unknown;
@@ -195,6 +199,12 @@ declare namespace EsimAccessSDK {
   export interface ProfileOperationResult extends OrderResult {
     iccid?: string;
     esimTranNo?: string;
+    topUpEsimTranNo?: string;
+    dataType?: number | null;
+    fupPolicy?: string | null;
+    ac?: string | null;
+    qrCodeUrl?: string | null;
+    shortUrl?: string | null;
     imsi?: string;
     eid?: string;
     msisdn?: string;
@@ -408,6 +418,9 @@ declare namespace EsimAccessSDK {
     status: number | null;
     requestId: string | null;
     authType: string | null;
+    dispatched: boolean;
+    retryAfterMs: number | null;
+    backoffRecommended: boolean;
     details: LooseObject | null;
     response: ApiResponse | null;
     cause?: unknown;

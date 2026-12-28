@@ -1,32 +1,64 @@
+const { performance } = require("node:perf_hooks");
 const { setTimeout: delay } = require("node:timers/promises");
+const EsimAccessError = require("../errors/EsimAccessError");
 
 const queues = new Map();
 
 class RateLimiter {
-  constructor({ baseUrl, accessCode, rateLimitPerSecond }) {
+  constructor({ baseUrl, accessCode, rateLimitPerSecond, queueTimeoutMs }) {
     this.key = new URL(baseUrl).origin + "/" + accessCode;
-    this.intervalMs = Math.ceil(1000 / rateLimitPerSecond);
+    this.intervalMs = Math.ceil(1000 / Math.min(8, rateLimitPerSecond));
+    this.timeout = queueTimeoutMs;
   }
 
-  async wait(checkReady) {
-    // Serialize admission, not HTTP responses. A slow check must not
-    // let queued purchases start together when it completes.
-    const previous = queues.get(this.key);
+  async dispatch(config, send) {
+    config.signal?.throwIfAborted();
+    const state = queues.get(this.key) ?? { next: 0, pending: new Set() };
+    if (state.pending.size >= 256) {
+      throw new EsimAccessError("Request queue full.", { code: "queue_full" });
+    }
+    queues.set(this.key, state);
+    const queued = state.pending.size > 0;
     let release;
-    const slot = new Promise((resolve) => { release = resolve; });
-    queues.set(this.key, slot);
+    const slot = new Promise(resolve => { release = resolve; });
+    state.pending.add(release);
+    const deadline = performance.now() + this.timeout;
+    const timeout = new EsimAccessError("Request queue timed out.", { code: "queue_timeout" });
+    let timer, abort;
+    const expired = new Promise((_, reject) => {
+      abort = () => reject(config.signal.reason);
+      config.signal?.addEventListener("abort", abort, { once: true });
+      timer = setTimeout(() => reject(timeout), this.timeout);
+    });
     try {
-      if (previous) {
-        const remaining = (await previous) - Date.now();
-        if (remaining > 0) await delay(remaining);
+      if (queued) await Promise.race([slot, expired]);
+      while (state.next > performance.now()) {
+        await Promise.race([delay(Math.ceil(state.next - performance.now())), expired]);
       }
-      if (checkReady) await checkReady();
+      config.signal?.throwIfAborted();
+      if (config.checkReady) await Promise.race([config.checkReady(), expired]);
+      config.signal?.throwIfAborted();
+      if (performance.now() >= deadline) throw timeout;
+      const guard = config.beforeRequest?.();
+      if (guard?.then) await Promise.race([guard, expired]);
+      config.signal?.throwIfAborted();
+      if (performance.now() >= deadline) throw timeout;
+      // send signs and invokes fetch synchronously. Release without waiting for I/O.
+      const response = send();
+      state.next = performance.now() + this.intervalMs;
+      return response;
     } finally {
-      release(Date.now() + this.intervalMs);
-      if (queues.get(this.key) === slot) {
+      clearTimeout(timer);
+      config.signal?.removeEventListener("abort", abort);
+      const first = state.pending.values().next().value === release;
+      state.pending.delete(release);
+      if (first) state.pending.values().next().value?.();
+      if (!state.pending.size) {
         setTimeout(() => {
-          if (queues.get(this.key) === slot) queues.delete(this.key);
-        }, this.intervalMs).unref();
+          if (!state.pending.size && state.next <= performance.now() && queues.get(this.key) === state) {
+            queues.delete(this.key);
+          }
+        }, Math.max(1, Math.ceil(state.next - performance.now()) + 1)).unref();
       }
     }
   }
