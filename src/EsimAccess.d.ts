@@ -17,6 +17,9 @@ declare namespace EsimAccessSDK {
     baseUrl?: string;
     timeoutMs?: number;
     defaultHeaders?: Record<string, string>;
+    /** Stops queued work only. Requests already sent retain their HTTP timeout. */
+    signal?: AbortSignal;
+    queueTimeoutMs?: number;
     rateLimitPerSecond?: number;
     checkReady?: () => void | Promise<void>;
     beforeRequest?: () => void;
@@ -45,6 +48,8 @@ declare namespace EsimAccessSDK {
     status?: number | null;
     requestId?: string | null;
     authType?: string | null;
+    dispatched?: boolean;
+    retryAfterMs?: number | null;
     details?: LooseObject | null;
     response?: ApiResponse | null;
     cause?: unknown;
@@ -195,6 +200,12 @@ declare namespace EsimAccessSDK {
   export interface ProfileOperationResult extends OrderResult {
     iccid?: string;
     esimTranNo?: string;
+    topUpEsimTranNo?: string;
+    dataType?: number | null;
+    fupPolicy?: string | null;
+    ac?: string | null;
+    qrCodeUrl?: string | null;
+    shortUrl?: string | null;
     imsi?: string;
     eid?: string;
     msisdn?: string;
@@ -205,6 +216,11 @@ declare namespace EsimAccessSDK {
     totalVolume?: number;
     totalDuration?: number;
     packageList?: DataPackage[];
+  }
+
+  export interface TopUpResult extends ProfileOperationResult {
+    transactionId: string;
+    iccid: string;
   }
 
   export interface ProfileListResult extends LooseObject {
@@ -236,6 +252,15 @@ declare namespace EsimAccessSDK {
     totalData?: number | null;
     lastUpdateTime?: string | null;
   }
+
+  export interface BulkUsageOptions {
+    concurrency?: number;
+    signal?: AbortSignal;
+  }
+
+  export type BulkUsageResult =
+    | { id: string; ok: true; data: UsageResult & { esimTranNo: string; dataUsage: number; totalData: number } }
+    | { id: string; ok: false; error: EsimAccessError };
 
   export interface UsageListResult extends LooseObject {
     esimUsageList: UsageResult[];
@@ -330,6 +355,20 @@ declare namespace EsimAccessSDK {
   }
 
   export interface WebhookEventContent extends LooseObject {
+    orderStatus?: string;
+    eid?: string;
+    timestamp?: string;
+    seqNumber?: number | null;
+    notifyStatus?: string | null;
+    totalVolume?: number;
+    orderUsage?: number;
+    remainVolume?: number;
+    /** Bytes for DATA_USAGE, days for VALIDITY_USAGE. */
+    remain?: number;
+    lastUpdateTime?: string;
+    totalDuration?: number;
+    durationUnit?: string;
+    expiredTime?: string;
     orderNo?: string;
     iccid?: string;
     esimTranNo?: string;
@@ -408,6 +447,9 @@ declare namespace EsimAccessSDK {
     status: number | null;
     requestId: string | null;
     authType: string | null;
+    dispatched: boolean;
+    retryAfterMs: number | null;
+    backoffRecommended: boolean;
     details: LooseObject | null;
     response: ApiResponse | null;
     cause?: unknown;
@@ -514,14 +556,14 @@ declare namespace EsimAccessSDK {
     queryBalance(): Promise<ApiResult<BalanceResult>>;
     getBalanceValue(): Promise<number | string | null>;
 
-    topUp(payload: TopUpRequest): Promise<ApiResult<ProfileOperationResult>>;
+    topUp(payload: TopUpRequest): Promise<ApiResult<TopUpResult> & { obj: TopUpResult }>;
     topUp(
       iccid: string,
       packageCode: string,
       transactionId: string,
       esimTranNo?: string,
       periodNum?: number | string,
-    ): Promise<ApiResult<ProfileOperationResult>>;
+    ): Promise<ApiResult<TopUpResult> & { obj: TopUpResult }>;
 
     queryWebhook(): Promise<ApiResult<WebhookResult>>;
     getDayPassDiscountRules(filters?: { discountRuleCode?: string }): Promise<ListResult<{ list: DayPassDiscountRule[] }>>;
@@ -537,6 +579,7 @@ declare namespace EsimAccessSDK {
       iccid?: string,
     ): Promise<ApiResult<SmsResult>>;
 
+    getUsageBulk(esimTranNos: readonly string[], options?: BulkUsageOptions): Promise<{ results: BulkUsageResult[] }>;
     queryUsage(payload: QueryUsageRequest): Promise<ListResult<UsageListResult>>;
     queryUsage(esimTranNoList: string[]): Promise<ListResult<UsageListResult>>;
     listUsage(...args: unknown[]): Promise<NormalizedListResponse<NormalizedUsage, UsageListResult>>;

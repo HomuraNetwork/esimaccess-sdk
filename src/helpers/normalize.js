@@ -242,7 +242,8 @@ function normalizeProfile(item = {}) {
     packageCode: item.packageCode ?? null,
     // This mirrors the vendor rule documented for refundable unused profiles.
     canBeCancelled:
-      item.esimStatus === "GOT_RESOURCE" && item.smdpStatus === "RELEASED",
+      item.esimStatus === "GOT_RESOURCE" && item.smdpStatus === "RELEASED" &&
+      (item.orderUsage == null || item.orderUsage === 0 || item.orderUsage === "0"),
     isActive: item.esimStatus === "IN_USE" || item.smdpStatus === "ENABLED",
   };
 }

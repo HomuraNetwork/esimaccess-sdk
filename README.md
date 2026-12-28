@@ -181,9 +181,14 @@ number. These operations change service at the supplier.
 | revokeProfile | Permanently close an active profile and remove its plan | No refund |
 
 For cancellation, check `esimStatus === "GOT_RESOURCE"` and
-`smdpStatus === "RELEASED"`. The normalized profile exposes this check as
+`smdpStatus === "RELEASED"`. If supplied, `orderUsage` must be zero. The normalized profile exposes this check as
 `canBeCancelled`. The supplier makes the final decision. Refunding the end
 customer is a separate payment operation.
+
+A successful top-up must return the submitted `transactionId` and a nonempty
+`iccid` matching the card if one was supplied. Older responses may omit
+`topUpEsimTranNo`. Missing or inconsistent confirmation yields `invalid_response`
+with `dispatched: true`. Reconcile before attempting another purchase.
 
 ## Usage, SMS and webhooks
 
@@ -211,8 +216,47 @@ function handleNotification(body) {
 
 The parser recognizes CHECK_HEALTH, ORDER_STATUS, ESIM_STATUS, SMDP_EVENT,
 DATA_USAGE and VALIDITY_USAGE. Unknown types have `isKnownType: false`.
+Read event-specific fields from `event.content`. For example, `remain` is in
+bytes for DATA_USAGE and days for VALIDITY_USAGE. Use `expiredTime` for the
+exact cutoff. SMDP_EVENT can include a null `seqNumber`.
 The parser only extracts fields. Verify the sender and deduplicate notifications
 by `notifyId` in your application.
+
+### Bulk usage
+
+Both the initialized client and `EsimAccessStatic` provide
+`getUsageBulk(esimTranNos, { concurrency = 1, signal } = {})`.
+
+```js
+const { results } = await client.getUsageBulk(transactionNumbers, { concurrency: 2 });
+for (const result of results) {
+  if (result.ok) {
+    const { dataUsage, totalData, lastUpdateTime } = result.data;
+    // Associate these bytes and the provider timestamp with result.id.
+  } else {
+    const { code, dispatched, retryAfterMs } = result.error;
+    // Keep the previous observation and decide when to schedule a new read.
+  }
+}
+```
+
+- Supply an array of nonblank strings. Invalid input rejects before dispatch.
+  An empty array returns no results. Exact duplicates collapse in first-seen order.
+- Each request contains up to 10 IDs. Concurrency limits in-flight batches per
+  call (1–8). All requests still use the shared account dispatch queue.
+  `queryUsage` and `listUsage` retain their 1–10 ID limit.
+- Each success contains one raw usage record matched by exact `esimTranNo`.
+  Unknown IDs are ignored. Missing records, conflicting duplicates and invalid
+  byte counts produce a per-ID `EsimAccessError`. Identical repeats are accepted.
+- A failed batch yields errors for its IDs without retrying. HTTP 429, provider
+  900001 or a failure with Retry-After stops unsent work in this call. In-flight
+  batches finish. Deferred IDs have code `usage_deferred`, `dispatched: false`
+  and a retry delay hint (one second if absent). No shared cooldown is imposed
+  on unrelated calls. Schedule future reads in the application.
+- A guard exception or client/call signal cancellation rejects the bulk call
+  with the original reason. Queued work stops. HTTP requests already started
+  keep their own timeout. Provider usage can lag by 2–3 hours. The SDK stores
+  no usage history and sets no refresh schedule.
 
 ## Endpoint reference
 
@@ -229,7 +273,7 @@ All paths use POST under `https://api.esimaccess.com/api/v1/open`.
 | /esim/unsuspend | unsuspendProfile | |
 | /esim/cancel | cancelProfile | |
 | /esim/revoke | revokeProfile | |
-| /esim/usage/query | queryUsage | listUsage |
+| /esim/usage/query | queryUsage | listUsage, getUsageBulk |
 | /esim/sendSms | sendSms | |
 | /balance/query | queryBalance | getBalanceValue |
 | /location/list | getSupportedRegions | listSupportedRegions |
@@ -239,21 +283,37 @@ All paths use POST under `https://api.esimaccess.com/api/v1/open`.
 ## Request handling
 
 The SDK signs the exact JSON body with HMAC-SHA256 and sets `RT-AccessCode`,
-`RT-RequestID`, `RT-Timestamp` and `RT-Signature`. To request signature
-authentication explicitly, pass `defaultHeaders: { "RT-AuthType": "KEY_PAIR" }`.
+`RT-RequestID`, `RT-Timestamp` and `RT-Signature`. Requests now always include
+`RT-AuthType: KEY_PAIR`. Custom headers cannot override RT headers, Host,
+Content-Length or Content-Type. Use a trusted HTTPS origin without credentials,
+query or fragment. The API uses absolute paths. Create a new client to rotate keys.
 The server's `RT-AuthType` header appears as `authType` when supplied.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
 | baseUrl | https://api.esimaccess.com | Trusted API origin receiving signed requests |
 | timeoutMs | 30000 | Time allowed for the HTTP request and response body |
-| rateLimitPerSecond | 8 | Clients in one process share admission by origin and access code |
+| queueTimeoutMs | 30000 | Admission budget including guard time, up to 256 pending requests per queue |
+| signal | unset | Client-wide AbortSignal for queued requests and guards. In-flight requests retain their HTTP timeout |
+| rateLimitPerSecond | 8 | Values above 8 are capped. Clients sharing the same SDK module, origin and access code share one queue |
 | checkReady | unset | Awaited after rate limiting and before signing |
 | beforeRequest | unset | Synchronous guard immediately before dispatch |
 
 Throwing from either guard prevents dispatch and propagates the original error.
 Coordinate limits across processes in the application. The SDK never retries a
 request or follows a redirect.
+
+The interval after each dispatch uses that client's rate. Configure the same
+lower rate on every instance if splitting capacity across processes. An expired
+guard cannot cause a later send, but its own work may continue.
+
+SDK errors expose `dispatched` (fetch was attempted), `retryAfterMs` (nullable),
+and `backoffRecommended` (HTTP 429 or provider 900001). Caller guard errors and
+abort reasons pass through unchanged. Queue expiry (`queue_timeout`) and overflow
+(`queue_full`) occur before dispatch. Backoff is a scheduling hint for reads.
+After an ambiguous write failure, including an order success missing `orderNo`,
+reconcile with provider records before taking further action. Do not automatically
+replay orders, top-ups, cancellations, status changes, SMS or webhook updates.
 
 ### Errors and upgrading from 0.1
 

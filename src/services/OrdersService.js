@@ -6,10 +6,14 @@ class OrdersService extends BaseService {
     const { transactionId, packageInfoList } = payload;
     requireParameter(hasText(transactionId) && [...transactionId].length <= 50, "Provide a transactionId of up to 50 characters.");
     requireParameter(Array.isArray(packageInfoList) && packageInfoList.length, "Provide a non-empty packageInfoList.");
+    requireParameter(payload.amount === undefined || (Number.isSafeInteger(payload.amount) && payload.amount >= 0),
+      "amount must be a non-negative integer.");
     let total = 0;
     for (const item of packageInfoList) {
       requireParameter(hasText(item?.packageCode) || hasText(item?.slug), "Provide packageCode or slug.");
       requireParameter(Number.isInteger(item.count) && item.count > 0, "count must be a positive integer.");
+      requireParameter(item.price === undefined || (Number.isSafeInteger(item.price) && item.price >= 0),
+        "price must be a non-negative integer.");
       total += item.count;
       if (item.periodNum !== undefined) {
         requireParameter(Number.isInteger(item.periodNum) && item.periodNum >= 1 && item.periodNum <= 365,

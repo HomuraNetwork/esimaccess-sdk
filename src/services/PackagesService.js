@@ -7,6 +7,8 @@ class PackagesService extends BaseService {
   }
 
   async getAllDataPackages(filters = {}) {
+    requireParameter(filters.type === undefined || ["BASE", "TOPUP"].includes(filters.type),
+      "type must be BASE or TOPUP.");
     if (filters.dataType !== undefined) {
       requireParameter([1, 2, "1", "2"].includes(filters.dataType), "dataType must be 1 or 2.");
     }
